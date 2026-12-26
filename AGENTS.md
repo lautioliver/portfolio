@@ -4,21 +4,29 @@ Context for agents and people who touch this repo. `CLAUDE.md` only imports this
 
 ## What it is
 
-TODO: one or two sentences. What it does and for whom.
+The personal site of Lautaro Oliver (https://lautioliver.com): who they are, their work and their notes, in English (`/`) and Spanish (`/es/`), for anyone who wants to know how they work.
 
 How it is built today: `docs/architecture.md`. Decisions that are hard to revert: `docs/decisions/`.
 
 ## Stack and commands
 
-TODO: language, framework, database.
+Static site: Astro with TypeScript, plain CSS, Markdown content collections. No database, no server, no client-side JavaScript. Node 22.23.4 or later, npm.
 
 ```bash
-# TODO: install, lint, test, dev
+npm ci            # install from the lockfile
+npm run dev       # local server
+npm run check     # type check (astro check); there is no linter
+npm test          # builds the site into temporary folders and checks the output (node:test)
+npm run build     # production build into dist/
 ```
 
 ## Code conventions
 
-TODO: the rules an agent would break if it did not read them (error format, where the logic goes, how dates or money are handled…).
+- **Copy belongs to the owner.** The Spanish texts are approved: use them verbatim. Do not write new copy, metrics or experience; agents add UI labels only, and a translation needs the owner's read before it is treated as approved.
+- **Case studies stay anonymous:** no client or company name, payment provider, dates, PR numbers or code, in the page, the repo, commits or PRs.
+- **Drafts never ship.** `draft: true` entries are left out of pages, home, sitemap and RSS; read content only through `src/lib/content.ts`.
+- **Every page exists in both languages,** with the same `key`; canonical, hreflang and Open Graph come from `src/layouts/Base.astro`. UI labels live in `src/i18n.ts`.
+- **Dark mode only,** no theme switch, no analytics, no scroll animations. Target WCAG 2.2 AA.
 
 **Always** (a rule of the kit, it stays when the TODO above is filled in):
 - Domain terms: use the words of `docs/glossary.md` in code, issues and PRs. A dependency between contexts that is not in the table of `docs/contexts.md` needs an ADR; while that table is still `TODO` there is nothing to check. While the glossary is still `TODO`, propose the terms in the PR that introduces them instead of blocking (`docs/decisions/kit/ADR-003-minimal-ddd-glossary-and-contexts.md`).
@@ -33,7 +41,7 @@ TODO: the rules an agent would break if it did not read them (error format, wher
 
 A hook (`scripts/agents/guardrails.py`, in `.claude/settings.json`) stops merging, approving PRs, pushing to trunk branches, tags, releases and `--no-verify` before they run. In Codex, Copilot and Cursor it is registered by `.codex/hooks.json`, `.github/hooks/guardrails.json` and `.cursor/hooks.json`. If it stops you, do not look for another way: ask the person to run it themselves (in Claude Code, with `! <command>`). Changing the hook, the script or those registrations requires asking first.
 
-Sensitive paths of this project (TODO: fill in): schema `…`, auth `…`, deploy `…`.
+Sensitive paths of this project: content schema `src/content.config.ts`, public URL and routing `astro.config.mjs`, CI `.github/workflows/`. There is no database, auth or deploy configuration.
 
 ### If it touches the database
 

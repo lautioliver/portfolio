@@ -4,7 +4,10 @@
 
 | Term | Definition | Name in the code |
 |---|---|---|
-| TODO: term | TODO: what it means, in one sentence | TODO: class, table or function |
+| case | A written account of one piece of work, without naming the client | `cases` collection |
+| note | A short article of the owner's | `notes` collection |
+| draft | An entry that is written but must not be built or listed | `draft`, `published` |
+| locale | The language of a page: `en` (at `/`) or `es` (at `/es/`) | `Locale` |
 | encargado | The Orca bot of a project that proposes which issues to launch and, with the person's "yes", starts Orca workers that follow `implement-issue` and `review-pr` in the kit's worktrees (ADR-009) | skill `encargado`, bot «Encargado <project>» |
 
-TODO: fill in. A term that is not here is proposed in the PR that introduces it.
+A term that is not here is proposed in the PR that introduces it.
