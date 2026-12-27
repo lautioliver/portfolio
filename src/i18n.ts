@@ -6,6 +6,7 @@ export type Locale = (typeof locales)[number];
 export const SITE_NAME = "Lautaro Oliver";
 export const EMAIL = "lauti@lautioliver.com";
 export const GITHUB = "https://github.com/lautioliver";
+export const SKILLS = "https://www.skillsdirectory.com/authors/lautioliver";
 /** The hero is in English in both languages. */
 export const HERO = ["I build software.", "I rethink how it gets built."] as const;
 

@@ -328,6 +328,17 @@ test("the last layer joins the profile, the portrait text and the contact links"
   }
 });
 
+test("the Barrilete layer links the published skills after its own link, in both languages", () => {
+  for (const [page, main, text] of [
+    ["index.html", "https://barrilete.lautioliver.com", "Published skills on Skills Directory"],
+    ["es/index.html", "https://barrilete.lautioliver.com/es/", "Skills publicadas en Skills Directory"],
+  ]) {
+    const links = [...chapterOf(read(dist, page), "barrilete").matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
+    assert.deepEqual(links.map(([href]) => href), [main, "https://www.skillsdirectory.com/authors/lautioliver"], page);
+    assert.equal(links[1][1], text, page);
+  }
+});
+
 test("the home shows the case summary once and still links the case from Work", () => {
   for (const [page, section, path, sentences] of [
     ["index.html", "work", "/work/the-valid-payment-the-system-could-refund/", [
