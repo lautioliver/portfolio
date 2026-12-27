@@ -40,6 +40,7 @@ A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-si
 - **Translations:** two entries with the same `key` are one piece; hreflang, the sitemap and the language link come from it.
 - **Share image:** `public/og.png` repeats the name, the hero and the accent colour; if any of them changes, the image is redrawn by hand.
 - **Publishing a note:** set `draft: false` and add a `date` in both language files. The Notes section, its nav link, the pages, the sitemap entries and the feed items appear with it.
+- **Logo:** the header (`src/layouts/Base.astro`) and `apple-touch-icon.png` (180 px, square corners because iOS rounds them) show the logo. `favicon.svg` is its optical variant, with heavier shapes to read at 16 px, and `favicon.ico` (16 and 32 px) is rendered from it. The PNG and the ICO are made by hand: if a drawing changes, so do they.
 
 ## Run it locally
 

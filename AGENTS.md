@@ -25,7 +25,7 @@ CI (`.github/workflows/ci.yml`) runs `ci`, `check`, `test` and `build` on pull r
 ## Code conventions
 
 - **Copy belongs to the owner.** The Spanish texts are approved: use them verbatim. Do not write new copy, metrics or experience; agents add UI labels only, and a translation needs the owner's read before it is treated as approved.
-- **Two licenses:** the code is MIT (`LICENSE`); the texts in `src/content/` and the site copy are all rights reserved. The professional portrait is all rights reserved. Fonts and Three.js keep their own licenses.
+- **Two licenses:** the code is MIT (`LICENSE`); the texts in `src/content/` and the site copy are all rights reserved. The professional portrait and the logo (symbol, icons and optical variant) are all rights reserved. Fonts and Three.js keep their own licenses.
 - **Case studies stay anonymous:** no client or company name, payment provider, dates, PR numbers or code, in the page, the repo, commits or PRs.
 - **Drafts never ship.** `draft: true` entries are left out of pages, home, sitemap and RSS; read content only through `src/lib/content.ts`.
 - **Every page exists in both languages,** with the same `key`; canonical, hreflang and Open Graph come from `src/layouts/Base.astro`. UI labels live in `src/i18n.ts`.
