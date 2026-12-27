@@ -65,11 +65,33 @@ const DRAFT_TEXT = [
   "a-test-that-cant-fail",
 ];
 
+// Text of the published note: it must disappear when the note becomes a draft.
+const NOTE_TEXT = [
+  "La pregunta que se perdió",
+  "The question that got lost",
+  "300 mil tokens",
+  "300,000 tokens",
+  "la-pregunta-que-se-perdio",
+  "the-question-that-got-lost",
+];
+
+/** Every note of the repo, turned into a draft. */
+function allNotesAsDrafts() {
+  const folder = join(ROOT, "src/content/notes");
+  const notes = files(folder).filter((file) => file.endsWith(".md"));
+  assert.ok(notes.length > 0, "there are no notes to turn into drafts");
+  return Object.fromEntries(notes.map((file) => {
+    const text = readFileSync(join(folder, file), "utf8").replace(/^draft:.*\n/m, "");
+    return [`src/content/notes/${file}`, text.replace(/^---\n/, "---\ndraft: true\n")];
+  }));
+}
+
 const fixtureNote = (title) =>
   `---\ntitle: "${title}"\nsummary: "Fixture summary."\nkey: "fixture"\ndate: 2026-01-15\n---\n\nFixture body.\n`;
 
 let dist;
 let published;
+let withoutNotes;
 
 before(() => {
   dist = build();
@@ -77,43 +99,51 @@ before(() => {
     "src/content/notes/en/fixture-note.md": fixtureNote("Fixture note"),
     "src/content/notes/es/nota-de-prueba.md": fixtureNote("Nota de prueba"),
   });
+  withoutNotes = build(allNotesAsDrafts());
 });
 
 after(() => temporary.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 test("drafts are not in the build output", () => {
-  for (const out of [dist, published]) {
+  for (const out of [dist, published, withoutNotes]) {
     for (const file of files(out).filter((name) => /\.(html|xml|txt|css|js|json)$/.test(name))) {
       const text = `${file}\n${read(out, file)}`;
-      for (const draft of DRAFT_TEXT) assert.ok(!text.includes(draft), `${file} contains draft text: ${draft}`);
+      const drafts = out === withoutNotes ? [...DRAFT_TEXT, ...NOTE_TEXT] : DRAFT_TEXT;
+      for (const draft of drafts) assert.ok(!text.includes(draft), `${file} contains draft text: ${draft}`);
     }
   }
 });
 
 test("without published notes there is no Notes section or nav link", () => {
   for (const file of ["index.html", "es/index.html"]) {
-    const html = read(dist, file);
+    const html = read(withoutNotes, file);
     assert.match(html, /id="(work|trabajo)"/);
     assert.doesNotMatch(html, /#(notes|notas)"|id="(notes|notas)"/);
   }
 });
 
 test("a published note appears in the home, its page, the sitemap and the feed", () => {
-  for (const [home, section, path, feed, title] of [
-    ["index.html", "notes", "notes/fixture-note/", "rss.xml", "Fixture note"],
-    ["es/index.html", "notas", "es/notas/nota-de-prueba/", "es/rss.xml", "Nota de prueba"],
+  const lost = {
+    en: ["notes/the-question-that-got-lost-when-we-switched-chats/", "The question that got lost when we switched chats"],
+    es: ["es/notas/la-pregunta-que-se-perdio-al-cambiar-de-chat/", "La pregunta que se perdió al cambiar de chat"],
+  };
+  for (const [out, home, section, feed, path, title] of [
+    [dist, "index.html", "notes", "rss.xml", ...lost.en],
+    [dist, "es/index.html", "notas", "es/rss.xml", ...lost.es],
+    [published, "index.html", "notes", "rss.xml", "notes/fixture-note/", "Fixture note"],
+    [published, "es/index.html", "notas", "es/rss.xml", "es/notas/nota-de-prueba/", "Nota de prueba"],
   ]) {
-    const html = read(published, home);
+    const html = read(out, home);
     assert.ok(html.includes(`id="${section}"`) && html.includes(`#${section}"`), `${home} lacks the Notes section or link`);
     assert.ok(html.includes(`href="/${path}"`), `${home} does not link the note`);
-    assert.ok(read(published, `${path}index.html`).includes(title));
-    assert.ok(read(published, "sitemap.xml").includes(`<loc>${SITE}/${path}</loc>`));
-    assert.ok(read(published, feed).includes(`<link>${SITE}/${path}</link>`));
+    assert.ok(read(out, `${path}index.html`).includes(title));
+    assert.ok(read(out, "sitemap.xml").includes(`<loc>${SITE}/${path}</loc>`));
+    assert.ok(read(out, feed).includes(`<link>${SITE}/${path}</link>`));
   }
 });
 
 test("every internal link and asset resolves", () => {
-  for (const out of [dist, published]) {
+  for (const out of [dist, published, withoutNotes]) {
     let checked = 0;
     for (const page of pages(out)) {
       const html = read(out, page);
@@ -134,7 +164,7 @@ test("every internal link and asset resolves", () => {
 });
 
 test("each page has its language, canonical, reciprocal hreflang and Open Graph", () => {
-  for (const out of [dist, published]) {
+  for (const out of [dist, published, withoutNotes]) {
     const indexed = pages(out).filter((page) => page !== "404.html");
     assert.ok(indexed.length >= 4, `only ${indexed.length} pages`);
     const alternates = new Map();
@@ -168,7 +198,7 @@ test("the English hero is marked as English on the Spanish home", () => {
 test("robots.txt, the empty feeds and the 404 page are published", () => {
   assert.match(read(dist, "robots.txt"), new RegExp(`Sitemap: ${SITE}/sitemap.xml`));
   for (const feed of ["rss.xml", "es/rss.xml"]) {
-    const xml = read(dist, feed);
+    const xml = read(withoutNotes, feed);
     assert.match(xml, /<rss [^>]*version="2\.0"/);
     for (const element of ["title", "link", "description", "language"]) assert.ok(xml.includes(`<${element}>`), `${feed}: ${element}`);
     assert.doesNotMatch(xml, /<item>/);
@@ -193,7 +223,7 @@ function pngSize(dir, path) {
 }
 
 test("every page with Open Graph has a share image and a Twitter card", () => {
-  for (const out of [dist, published]) {
+  for (const out of [dist, published, withoutNotes]) {
     for (const page of pages(out)) {
       const meta = Object.fromEntries(tags(read(out, page), "meta").map((m) => [m.property ?? m.name, m.content]));
       if (!meta["og:url"]) continue;
