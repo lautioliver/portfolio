@@ -175,3 +175,11 @@ test("robots.txt, the empty feeds and the 404 page are published", () => {
   }
   assert.match(read(dist, "404.html"), /noindex/);
 });
+
+test("a published note with an empty date fails the build", () => {
+  const note = fixtureNote("Undated note").replace("date: 2026-01-15", "date:");
+  assert.throws(
+    () => build({ "src/content/notes/en/undated-note.md": note }),
+    (error) => /A published note needs a date/.test(`${error.stdout}${error.stderr}`),
+  );
+});
