@@ -13,10 +13,11 @@ The site is published on AWS Amplify (Gen 3) as static files. There, an address 
 ## Decision
 
 1. **The site uses the official adapter, `@aws-amplifygen3/adapter-astro`, and `amplify.jsonc` publishes what it writes, `.amplify/`.** This amends rule 1 of ADR-001 ("there is no server") only for the next point.
-2. **The 404 page is the only page rendered on the server.** Every other page, the feeds and the sitemap are still built once and served as files. Another page on the server needs a new decision.
+2. **The 404 page is the only page rendered on the server.** The function also answers `/_image`, only to say no (rule 6). Every other page, the feeds and the sitemap are still built once and served as files. Another page on the server needs a new decision.
 3. **The 404 page does not read the content collections.** Whatever a server page reads travels in the server function, drafts included. That is why the other pages tell `Base.astro` whether there are notes, instead of the layout looking for them.
 4. **The page never writes the requested address,** and it answers with `Cache-Control: no-store`, `noindex` and no canonical.
 5. **`trailingSlash` is `"ignore"`.** With `"always"` the adapter redirects `/es` to `/es/` and `/zz` to `/zz/` before answering; until now both forms of a page answered 200. Canonical addresses still end in a slash.
+6. **`/_image` is closed.** By default the adapter opens an image optimizer there: `/_image?url=/og.png&w=640&q=75` answered 200 to anyone, with work the plan pays for, and the site does not use it. The site declares its own image endpoint (`src/image-endpoint.ts`), so the adapter does not publish the optimizer and the address answers a plain `Not Found` with status 404, as before the adapter. An image that needs resizing on request needs a new decision.
 
 ## Rejected alternatives
 
@@ -29,6 +30,5 @@ The site is published on AWS Amplify (Gen 3) as static files. There, an address 
 - An unknown address gets a page in its language, with status 404.
 - Each request to an unknown address runs the function. Its time counts against the compute allowance of the Amplify plan, shared with the builds. If it runs out, the function pauses and new builds are blocked until the next month.
 - The adapter sets the cache of the published files and documents no option for it: pages, `robots.txt`, icons and images outside `/_astro/` go from `max-age=3` to `max-age=3600`. A visitor who comes back within an hour can see the page from before a deploy; the owner accepted it on 2026-12-27. Files in `/_astro/`, whose names change with their content, go to one year.
-- The adapter adds an image endpoint, `/_image`, that the site does not use. Asking it for an image answers 400.
 - The adapter and its dependencies are installed to build the site. One of them, `tar`, has open advisories (`npm audit`); it runs only during the build.
 - Going back is removing the adapter, `amplify.jsonc` and `prerender = false`: the site is again a folder of static files, without a page for unknown addresses.

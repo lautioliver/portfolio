@@ -2,7 +2,7 @@
 
 > What runs today. If the code says otherwise, the code wins and this file is fixed in the same PR.
 
-A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-site.md)), published on AWS Amplify (Gen 3). The build writes plain HTML, CSS, fonts, JavaScript and XML, and one server function that only answers unknown addresses ([ADR-003](decisions/ADR-003-amplify-adapter-for-the-404.md)). The Amplify adapter leaves both in `.amplify/` (`static/` and `compute/`), the folder that `amplify.jsonc` publishes; `dist/` is an intermediate step. There is no database. The home progressively enhances its static content with Three.js ([ADR-002](decisions/ADR-002-control-loop-home.md)); article pages remain script-free.
+A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-site.md)), published on AWS Amplify (Gen 3). The build writes plain HTML, CSS, fonts, JavaScript and XML, and one server function that only answers unknown addresses, and `/_image` with a plain 404 ([ADR-003](decisions/ADR-003-amplify-adapter-for-the-404.md)). The Amplify adapter leaves both in `.amplify/` (`static/` and `compute/`), the folder that `amplify.jsonc` publishes; `dist/` is an intermediate step. There is no database. The home progressively enhances its static content with Three.js ([ADR-002](decisions/ADR-002-control-loop-home.md)); article pages remain script-free.
 
 ## Parts
 
@@ -27,6 +27,7 @@ A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-si
 | Page of unknown addresses, its string and its styles | `src/pages/404.astro`, `src/experience/lost-kite.js`, `src/styles/lost-kite.css` |
 | Pictures of the kite and its tail for that page | `src/assets/lost-kite/` |
 | What Amplify publishes | `amplify.jsonc` |
+| What keeps `/_image` closed (404) | `src/image-endpoint.ts`, set in `astro.config.mjs` |
 | Shared styles, accent colour and fonts (Geist and Geist Mono, from their packages) | `src/styles/global.css` |
 | Favicon, share image (`og.png`) and `robots.txt`, copied as they are | `public/` |
 | Tests of the built output and its server function, of the Control Loop script, and of the string of the 404 page | `tests/site.test.mjs`, `tests/control-loop.test.mjs`, `tests/lost-kite.test.mjs` |

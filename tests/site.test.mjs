@@ -497,3 +497,25 @@ test("the 404 page is light: no Three.js, and its own files stay under 60 KB", a
     server.stop();
   }
 });
+
+test("the image endpoint of the adapter is closed", async () => {
+  for (const out of [dist, published, withoutNotes]) {
+    const { manifest } = deployment(out);
+    // Amplify's optimizer answers before the server function, so asking the function is not enough.
+    assert.deepEqual(manifest.routes.filter((route) => route.target.kind === "imageOptimization").map((route) => route.source), []);
+    assert.equal(manifest.imageSettings, undefined);
+  }
+  const server = await serve(dist);
+  try {
+    // Amplify's optimizer reads `url`; Astro's own endpoint reads `href`.
+    for (const query of ["", "?url=/og.png&w=640&q=75", "?href=/og.png&w=640&f=webp", "?href=https://example.com/a.png&w=640&f=webp"]) {
+      for (const path of ["/_image", "/_image/"]) {
+        const response = await server.get(path + query);
+        assert.equal(response.status, 404, path + query);
+        assert.equal(await response.text(), "Not Found", path + query);
+      }
+    }
+  } finally {
+    server.stop();
+  }
+});
