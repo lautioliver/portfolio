@@ -1,8 +1,9 @@
 ---
 import { render } from "astro:content";
 import Base from "../layouts/Base.astro";
+import CaseIllustration from "./CaseIllustration.astro";
 import PieceMeta from "./PieceMeta.astro";
-import { SITE_NAME, ui } from "../i18n";
+import { SITE_NAME, illustrations, ui } from "../i18n";
 import type { Piece } from "../lib/content";
 
 interface Props {
@@ -16,6 +17,7 @@ const { Content, headings } = await render(entry);
 // With fewer headings than this, a table of contents is longer than the help it gives.
 const sections = headings.filter(({ depth }) => depth === 2);
 const hasContents = sections.length >= 3;
+const illustration = entry.collection === "cases" ? illustrations[entry.data.key]?.[locale] : undefined;
 ---
 
 <Base locale={locale} title={`${entry.data.title} — ${SITE_NAME}`} description={entry.data.summary} alternates={alternates} type="article">
@@ -36,7 +38,7 @@ const hasContents = sections.length >= 3;
           <ol>{sections.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ol>
         </nav>
       )}
-      <div class="prose"><Content /></div>
+      <div class="prose">{illustration ? <CaseIllustration {...illustration}><Content /></CaseIllustration> : <Content />}</div>
     </div>
   </article>
 </Base>

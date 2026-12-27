@@ -13,6 +13,7 @@
 | key phrase | The words of the "My approach" text of the home that have the accent colour | `keyPhrase` |
 | area | What a case is about, in the home: "Security", "Business rules" | `area` in `caseExtras` |
 | diagram | The small drawing of a case in the home: one or two things that lead to another | `Diagram`, `CaseDiagram.astro` |
+| illustration | The drawing inside a case, before and after its decision, with a caption and a text equivalent | `Illustration`, `CaseIllustration.astro` |
 | kite | The picture of Barrilete ("barrilete" is a kite), in the home and in the 404 page | `src/assets/lost-kite/` |
 | lost kite | The page of any unknown address: a message, the kite that got away and one link home | `lost`, `src/pages/404.astro` |
 | encargado | The Orca bot of a project that proposes which issues to launch and, with the person's "yes", starts Orca workers that follow `implement-issue` and `review-pr` in the kit's worktrees (ADR-009) | skill `encargado`, bot «Encargado <project>» |

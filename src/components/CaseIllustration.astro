@@ -1,0 +1,42 @@
+---
+// The text of a case (the slot) with its illustration at the end of one section, so that the text files stay plain Markdown.
+import type { Illustration } from "../i18n";
+import "../styles/illustration.css";
+
+const { section, panels, caption, text } = Astro.props as Illustration;
+const html = await Astro.slots.render("default");
+const start = html.indexOf(`<h2 id="${section}"`);
+if (start < 0) throw new Error(`No section "${section}" for the illustration of this case`);
+// The section ends at the next heading, or with the text.
+const next = html.indexOf("<h2", start + 1);
+const end = next < 0 ? html.length : next;
+---
+
+<Fragment set:html={html.slice(0, end)} />
+<figure>
+  <div class="drawing" aria-hidden="true">
+    {
+      panels.map(({ title, rows }) => (
+        <div class="panel">
+          <p class="kind">{title}</p>
+          {rows.map((row, i) => (
+            <>
+              {i > 0 && <div class={`arrows ${["join", "", "fork"][Math.sign(row.length - rows[i - 1].length) + 1]}`}>{row.map(() => <i />)}</div>}
+              <div class="row">
+                {row.map(({ tag, label, key }) => (
+                  <div class:list={["box", key && "key"]}>
+                    {tag && <span>{tag}</span>}
+                    {label}
+                  </div>
+                ))}
+              </div>
+            </>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+  <p class="equivalent">{text}</p>
+  <figcaption>{caption}</figcaption>
+</figure>
+<Fragment set:html={html.slice(end)} />

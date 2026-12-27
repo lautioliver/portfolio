@@ -279,10 +279,10 @@ test("every page with Open Graph has a share image and a Twitter card", () => {
   }
 });
 
-test("every page links a favicon with its version in SVG, ICO and touch sizes", () => {
+test("every page links a favicon with its version in SVG, ICO, PNG and touch sizes", () => {
   for (const page of pages(dist)) {
     const links = tags(read(dist, page), "link");
-    for (const [rel, href] of [["icon", "/favicon.ico"], ["icon", "/favicon.svg"], ["apple-touch-icon", "/apple-touch-icon.png"]]) {
+    for (const [rel, href] of [["icon", "/favicon.ico"], ["icon", "/favicon.svg"], ["icon", "/icon-192.png"], ["apple-touch-icon", "/apple-touch-icon.png"]]) {
       // The version makes browsers that kept an older icon ask for this one.
       assert.ok(links.some((l) => l.rel === rel && l.href === `${href}?v=2`), `${page}: ${href}`);
       assert.ok(existsSync(join(dist, href)), `${href} is missing from the build`);
@@ -293,10 +293,26 @@ test("every page links a favicon with its version in SVG, ICO and touch sizes", 
   assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
 });
 
-test("favicon.ico carries the logo at 16 and 32 px", () => {
+// Google Search does not read SVG, and asks for more than 48 px.
+test("every page links the icon in a PNG of 192 px, with its size and type", () => {
+  for (const page of pages(dist)) {
+    const png = tags(read(dist, page), "link").filter((link) => link.type === "image/png");
+    assert.deepEqual(png, [{ rel: "icon", href: "/icon-192.png?v=2", sizes: "192x192", type: "image/png" }], page);
+  }
+  assert.deepEqual(pngSize(dist, "icon-192.png"), [192, 192]);
+});
+
+test("favicon.ico carries the logo at 16, 32 and 48 px", () => {
   const ico = readFileSync(join(dist, "favicon.ico"));
-  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => [ico[6 + i * 16], ico[7 + i * 16]]);
-  assert.deepEqual(sizes, [[16, 16], [32, 32]], "favicon.ico sizes");
+  const entries = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico.subarray(6 + i * 16, 22 + i * 16));
+  assert.deepEqual(entries.map((entry) => [entry[0], entry[1]]), [[16, 16], [32, 32], [48, 48]], "favicon.ico sizes");
+  // What each entry points to is a whole PNG of that size.
+  for (const entry of entries) {
+    const image = ico.subarray(entry.readUInt32LE(12), entry.readUInt32LE(12) + entry.readUInt32LE(8));
+    assert.equal(image.subarray(1, 4).toString(), "PNG");
+    assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [entry[0], entry[1]]);
+    assert.equal(image.subarray(-8, -4).toString(), "IEND");
+  }
 });
 
 /** The shapes of a drawing of the logo, without the background tile of the favicon. */
@@ -356,6 +372,7 @@ const HOME = {
     ],
     key: "how to trust the work of coding agents",
     portrait: "Professional portrait of Lautaro Oliver",
+    products: [["https://abratickets.com", "Abra Tickets"], ["https://www.ponchocapital.com", "Poncho"]],
     links: [["https://barrilete.lautioliver.com", "Visit Barrilete"], ["https://www.skillsdirectory.com/authors/lautioliver", "Published skills"]],
     steps: ["Plan", "Code", "Review"],
     cases: [
@@ -373,6 +390,7 @@ const HOME = {
     ],
     key: "cómo confiar en el trabajo de los agentes de código",
     portrait: "Retrato profesional de Lautaro Oliver",
+    products: [["https://abratickets.com", "Abra Tickets"], ["https://www.ponchocapital.com", "Poncho"]],
     links: [["https://barrilete.lautioliver.com/es/", "Visitar Barrilete"], ["https://www.skillsdirectory.com/authors/lautioliver", "Skills publicadas"]],
     steps: ["Plan", "Código", "Revisión"],
     cases: [
@@ -400,21 +418,39 @@ test("the home opens with the name as its heading, the claim marked as English a
 test("the home says each approved paragraph once, word for word, and marks one key phrase", () => {
   for (const [lang, t] of Object.entries(HOME)) {
     const main = element(read(dist, t.page), "main", "");
-    // Only tags go away, with no space in their place: a mark may not split or change the text.
-    const paragraphs = [...main.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(/<\/?mark>/g, "").replaceAll("&#39;", "'").trim());
+    // Only tags go away, with no space in their place: a mark or a link may not split or change the text.
+    const paragraphs = [...main.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(/<\/?(?:mark|a)\b[^>]*>/g, "").replaceAll("&#39;", "'").trim());
     for (const text of t.intro) assert.equal(paragraphs.filter((paragraph) => paragraph === text).length, 1, `${lang}: ${text}`);
     assert.deepEqual([...main.matchAll(/<mark>([\s\S]*?)<\/mark>/g)].map((m) => m[1]), [t.key], lang);
   }
 });
 
+/** The links of a piece of a page: address and text. */
+const linksOf = (html) => [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]);
+
 test("the work section shows Barrilete with its links, and highlights the review step", () => {
   for (const [lang, t] of Object.entries(HOME)) {
     const work = element(read(dist, t.page), "section", `id="${t.work}"`);
     assert.equal(textOf(element(work, "h2", "")), "Barrilete", lang);
-    assert.deepEqual([...work.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]), t.links, lang);
+    assert.deepEqual(linksOf(element(work, "div", 'class="links"')), t.links, lang);
     assert.deepEqual([...work.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1])), t.steps, lang);
     assert.deepEqual([...work.matchAll(/<li class="on">([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1])), [t.steps[2]], lang);
   }
+});
+
+test("the paragraph about Barrilete links the two products it names, and nothing else in the home does", () => {
+  for (const [lang, t] of Object.entries(HOME)) {
+    const main = element(read(dist, t.page), "main", "");
+    const paragraph = [...main.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)].map((m) => m[0]).find((text) => textOf(text).includes("Abra Tickets"));
+    assert.deepEqual(linksOf(paragraph), t.products, lang);
+    for (const [url] of t.products) assert.equal(main.split(`href="${url}"`).length - 1, 1, `${lang}: ${url}`);
+  }
+  // On copper the accent cannot be read: the links keep the colour of the text, and the underline tells them apart.
+  const css = readFileSync(join(ROOT, "src/styles/home.css"), "utf8");
+  const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replaceAll(".", "\\.")} \\{([^}]*)\\}`))?.[1] ?? "";
+  assert.match(rule(".feature p a"), /text-decoration: underline/);
+  assert.match(rule(".feature a:hover"), /color: inherit/);
+  assert.match(rule(".feature a:focus-visible"), /outline-color: var\(--on-copper\)/);
 });
 
 test("the home shows the kind, area, diagram and summary of every case, and a case without a diagram still reads whole", () => {
@@ -760,6 +796,106 @@ test("the card of every case shows its summary, and the page says each sentence 
     }
     assert.ok(!read(dist, fileFor(t.note)).includes('class="card"'), t.note);
   }
+});
+
+/** The illustration of each case, in the order of `studies`: what it draws, its caption and its text equivalent. */
+const ILLUSTRATIONS = {
+  en: [
+    {
+      drawing: [
+        "Before the rule", "A change from outside", "The review opens its working copy and runs its tests", "The stranger's code runs on the reviewer's machine",
+        "With the rule", "Where does the change come from?", "Outside or unknown", "Does a person who knows the risk say yes?",
+        "Without that yes", "The review only reads the code and says what was left unchecked", "With that yes", "The code runs with the same permissions as before",
+      ],
+      caption: "The rule puts a person's yes before anything runs. It does not isolate the code.",
+      text: "Before the rule: a change came from outside, the review opened its working copy and ran its tests, and the stranger's code ran on the reviewer's machine. With the rule: the first question is where the change comes from. If it comes from outside, or that is unknown, nothing runs without the yes of a person who knows the risk. Without that yes, the review only reads the code and says what was left unchecked. With that yes, the code runs with the same permissions as before.",
+    },
+    {
+      drawing: [
+        "Old rule", "One charge", "First notice", "Identifier A", "Second notice", "Identifier B", "Taken as the payment", "Taken as a duplicate charge and refunded",
+        "New rule", "One charge", "One notice", "Identifier A", "Another notice", "Identifier B", "In either order", "One payment, no refund",
+      ],
+      caption: "One charge, two notices: the old rule refunded the second one; the new rule treats both as the same payment.",
+      text: "Old rule: one charge arrived in two notices, each with its own identifier. The first was taken as the payment and the second as a duplicate charge, which was refunded. New rule: both notices are the same payment, in either order, and there is no refund.",
+    },
+  ],
+  es: [
+    {
+      drawing: [
+        "Antes de la regla", "Un cambio de afuera", "La revisión abre su copia de trabajo y corre sus tests", "El código del desconocido corre en la máquina de quien revisa",
+        "Con la regla", "¿De dónde viene el cambio?", "De afuera o no se sabe", "¿Dice que sí una persona que sabe lo que arriesga?",
+        "Sin ese sí", "La revisión solo lee el código y aclara qué quedó sin comprobar", "Con ese sí", "El código corre con los mismos permisos que antes",
+      ],
+      caption: "La regla pone el sí de una persona antes de ejecutar algo. No aísla el código.",
+      text: "Antes de la regla: llegaba un cambio de afuera, la revisión abría su copia de trabajo y corría sus tests, y el código del desconocido corría en la máquina de quien revisaba. Con la regla: lo primero es saber de dónde viene el cambio. Si viene de afuera, o no se sabe, no se ejecuta nada sin el sí de una persona que sabe lo que arriesga. Sin ese sí, la revisión solo lee el código y aclara qué quedó sin comprobar. Con ese sí, el código corre con los mismos permisos que antes.",
+    },
+    {
+      drawing: [
+        "Regla vieja", "Un cobro", "Primer aviso", "Identificador A", "Segundo aviso", "Identificador B", "Se toma como el pago", "Se toma como un cobro duplicado y se devuelve",
+        "Regla nueva", "Un cobro", "Un aviso", "Identificador A", "Otro aviso", "Identificador B", "En cualquier orden", "Un solo pago, sin devolución",
+      ],
+      caption: "Un cobro, dos avisos: la regla vieja devolvía el segundo; la nueva trata a los dos como el mismo pago.",
+      text: "Regla vieja: un cobro llegaba en dos avisos, cada uno con su identificador. El primero se tomaba como el pago y el segundo, como un cobro duplicado, que se devolvía. Regla nueva: los dos avisos son el mismo pago, en cualquier orden, y no hay devolución.",
+    },
+  ],
+};
+/** The text of a case, from its heading to the end of the article, without its illustration. */
+const FIGURE = /<figure\b[\s\S]*?<\/figure>/g;
+const proseOf = (html) => html.match(/<div class="prose">([\s\S]*?)<\/article>/)?.[1] ?? "";
+
+test("every case has one illustration, at the end of the section that explains it, with a caption and a text equivalent", () => {
+  for (const [lang, t] of Object.entries(ENGINEERING)) {
+    t.studies.forEach(({ path, headings }, i) => {
+      const prose = proseOf(read(dist, fileFor(path)));
+      const [figure, ...more] = prose.match(FIGURE) ?? [];
+      assert.ok(figure, `${path}: no illustration`);
+      assert.equal(more.length, 0, path);
+      const { drawing, caption, text } = ILLUSTRATIONS[lang][i];
+      assert.equal(textOf(element(figure, "figcaption", "")), caption, path);
+      assert.equal(textOf(element(figure, "p", 'class="equivalent"')), text, path);
+      // A screen reader gets the text, not the loose labels.
+      const hidden = figure.match(/<div class="drawing" aria-hidden="true">([\s\S]*)<\/div>\s*<p class="equivalent">/)?.[1] ?? "";
+      assert.equal(textOf(hidden), drawing.join(" "), path);
+      // Between the heading of the decision and the next one.
+      const at = headings.findIndex((heading) => /^Decisi/.test(heading));
+      const before = [...prose.slice(0, prose.indexOf(figure)).matchAll(/<h2\b[\s\S]*?<\/h2>/g)].map((m) => textOf(m[0]));
+      assert.deepEqual(before, headings.slice(0, at + 1), path);
+      assert.match(prose.slice(prose.indexOf(figure) + figure.length), /^\s*<h2\b/, `${path}: it does not close the section`);
+    });
+  }
+});
+
+test("the illustrations leave the text of the cases as it is written", () => {
+  const plain = (text) => text.replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+  let checked = 0;
+  for (const file of files(join(ROOT, "src/content/cases")).filter((name) => name.endsWith(".md"))) {
+    const [lang, slug] = file.replace(/\.md$/, "").split("/");
+    const [, body] = readFileSync(join(ROOT, "src/content/cases", file), "utf8").match(/^---\n[\s\S]*?\n---\n([\s\S]*)$/);
+    const page = `${lang === "es" ? "es/trabajo" : "work"}/${slug}/index.html`;
+    assert.equal(plain(textOf(proseOf(read(dist, page)).replace(FIGURE, "").replaceAll("&quot;", '"'))), plain(body.replace(/^#+ /gm, "")), file);
+    checked += 1;
+  }
+  assert.equal(checked, 4);
+});
+
+test("a case without an illustration and a note have no figure, and keep their text", () => {
+  for (const [path, text] of [["/work/fixture-case/", "One Text. Two Text."], ["/notes/fixture-note/", "Fixture body."]]) {
+    const prose = proseOf(read(published, fileFor(path)));
+    assert.equal(textOf(prose), text, path);
+    assert.doesNotMatch(prose, /<figure/, path);
+  }
+});
+
+test("an illustration for a section that its case does not have fails the build", () => {
+  const text = readFileSync(join(ROOT, "src/i18n.ts"), "utf8");
+  const wrong = text.replace('section: "decision"', 'section: "nowhere"');
+  let output = "";
+  try {
+    build({ "src/i18n.ts": wrong });
+  } catch (error) {
+    output = `${error.stdout}${error.stderr}`;
+  }
+  assert.match(output, /No section "nowhere"/);
 });
 
 test("the two languages of each case are one piece", () => {
