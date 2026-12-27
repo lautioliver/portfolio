@@ -13,3 +13,8 @@ __pycache__
 
 # Store local de aprendizaje del proyecto (ADR-007, scripts/agents/learning.py)
 .barrilete/learning/
+
+# Site
+node_modules/
+dist/
+.astro/
