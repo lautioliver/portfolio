@@ -20,8 +20,10 @@ test("the kite is assembled layer by layer and is complete only on the last one"
   assert.ok(built.at(-2).length < built.at(-1).length);
 });
 
-/** Runs the page script on a minimal page without WebGL; `canvas2d: false` leaves it with no renderer at all. */
-async function start(name, { canvas2d = true } = {}) {
+/** Runs the page script on a minimal page without WebGL; `canvas2d: false` leaves it with no renderer at all.
+ * `motion` runs it without reduced motion, with one paragraph per step and the Custom Highlight API. */
+async function start(name, { canvas2d = true, motion = false, hash = "" } = {}) {
+  const listeners = {};
   let drawn = 0, frames = 0, callbacks = [], scrollY = 0, resized = () => {};
   const width = 390, height = 844;
   class Element {
@@ -56,6 +58,11 @@ async function start(name, { canvas2d = true } = {}) {
         if (query === "[data-go]") return controls;
         if (query === "[data-work]") return works;
         if (query === "[data-phase]") return phases;
+        if (query === 'a[href^="#cl-"]') return links;
+      }
+      if (query === "p" && motion) {
+        const step = phases.includes(this) ? 2 + phases.indexOf(this) : LAYERS.indexOf(chapters.indexOf(this));
+        return [{ step, textContent: Array(WORDS[step]).fill("w").join(" ") }];
       }
       return [];
     }
@@ -73,7 +80,7 @@ async function start(name, { canvas2d = true } = {}) {
     return elements.get(id);
   };
   const stops = LAYERS.map((layer, i) => {
-    const el = new Element(`stop-${i}`); el.dataset.layer = String(layer); el.dataset.words = String(WORDS[i]); return el;
+    const el = new Element(`stop-${i}`); el.dataset.layer = String(layer); el.dataset.words = String(WORDS[i]); el.dataset.anchor = `cl-${i}`; return el;
   });
   const phases = Array.from({ length: 3 }, (_, i) => new Element(`phase-${i}`));
   const chapters = Array.from({ length: 5 }, (_, i) => new Element(`chapter-${i}`));
@@ -83,6 +90,8 @@ async function start(name, { canvas2d = true } = {}) {
   const works = Array.from({ length: 3 }, (_, i) => {
     const el = new Element(`work-${i}`); el.dataset.work = String(i); return el;
   });
+  const links = [new Element("hero-button")];
+  links[0].getAttribute = () => "#cl-1";
   const context = {
     createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; },
     putImageData(frame) {
@@ -105,11 +114,22 @@ async function start(name, { canvas2d = true } = {}) {
       return el;
     },
     hidden: false,
+    createTreeWalker(paragraph) {
+      let done = false;
+      return { currentNode: { step: paragraph.step, length: paragraph.textContent.length }, nextNode: () => !done && (done = true) };
+    },
   };
+  delete globalThis.CSS;
+  if (motion) {
+    globalThis.NodeFilter = { SHOW_TEXT: 4 };
+    globalThis.Highlight = class extends Set {};
+    globalThis.Range = class { setStart(node) { this.step = node.step; } setEnd() {} };
+    globalThis.CSS = { highlights: new Map() };
+  }
   globalThis.window = { get scrollY() { return scrollY; }, scrollTo(options) { scrollY = options.top; } };
-  globalThis.matchMedia = (query) => ({ matches: query.includes("reduced-motion"), addEventListener() {} });
-  globalThis.addEventListener = () => {};
-  globalThis.location = { hash: "" };
+  globalThis.matchMedia = (query) => ({ matches: !motion && query.includes("reduced-motion"), addEventListener() {} });
+  globalThis.addEventListener = (event, fn) => { listeners[event] = fn; };
+  globalThis.location = { hash };
   globalThis.devicePixelRatio = 1;
   globalThis.requestAnimationFrame = (fn) => callbacks.push(fn);
   globalThis.ResizeObserver = class { constructor(f) { resized = f; } observe() { resized(); } };
@@ -123,7 +143,10 @@ async function start(name, { canvas2d = true } = {}) {
     }
   };
   return {
-    get, root, chapters, phases, controls, works, height, tick, until,
+    get, root, chapters, phases, controls, works, links, height, tick, until,
+    fire: (event, detail = {}) => listeners[event](detail),
+    /** Words of a step that are not lit yet. */
+    dim: (step) => [...CSS.highlights.get("upcoming")].filter((word) => word.step === step).length,
     resize: () => resized(), scroll: (y) => { scrollY = y; },
     get scrollY() { return scrollY; }, get frames() { return frames; }, get drawn() { return drawn; },
   };
@@ -190,16 +213,92 @@ test("whoever goes on finds the text complete before it fades, and going back ne
   assert.equal(createReading(WORDS).update(0)[0], 1, "the first layer is lit from the start");
 });
 
-test("with the motion paused, or on the way to a chosen layer, the text is complete at once", async () => {
+test("with the motion paused the text on screen is complete at once, and the others wait", async () => {
   const { createReading } = await import("../src/experience/reading.js");
   const still = createReading(WORDS);
   assert.equal(still.update(0.7, { lit: true })[1], 1);
   assert.equal(still.update(0.7)[1], 1, "it stays lit when the motion resumes");
-  const jump = createReading(WORDS);
-  assert.ok(jump.update(2.6, { jump: 5 }).every((light) => light === 1));
-  const after = jump.update(5);
-  assert.equal(after[5], 1);
-  assert.equal(after[6], 0, "the layers that were not visited still light up later");
+  assert.deepEqual(still.update(5, { lit: true, follow: false }), [1, 1, 0, 0, 0, 1, 0]);
+});
+
+test("a text that was not seen keeps its lighting for later, and one that started completes as it leaves", async () => {
+  const { createReading, scrollFor } = await import("../src/experience/reading.js");
+  const dt = 1 / 60;
+  const reading = createReading(WORDS);
+  // A jump over four steps: they go by, but nobody reads them.
+  for (let q = 0; q < 5; q += 0.1) reading.update(q, { dt, follow: false });
+  assert.deepEqual(reading.update(5, { dt, follow: false }).slice(1), [0, 0, 0, 0, 0, 0]);
+  const started = reading.update(5, { dt, follow: false, rest: true })[5];
+  assert.ok(started > 0 && started * WORDS[5] < 1, "it starts at the reading pace");
+  // The start does not depend on staying still, nor on more scroll.
+  assert.ok(reading.update(4.6, { dt: 1 })[5] > started);
+  // Back up with the wheel: the text left behind completes, and the one before plays when it settles.
+  let q = 4.6;
+  while (reading.travel(q) > 4) {
+    q -= 0.01;
+    const lights = reading.update(q, { dt });
+    if (reading.travel(q) < 4.74) assert.equal(lights[5], 1, "it fades half lit");
+    if (reading.travel(q) > 4) assert.equal(lights[4], 0, "it lights up before it arrives");
+  }
+  const four = reading.update(q, { dt: 0.2 })[4];
+  assert.ok(four > 0 && four < 1);
+  // Resting while the scene is still between two steps lights the text on screen too.
+  const between = createReading(WORDS);
+  const place = 1 + (16 + 22 * 0.3) / scrollFor(WORDS[2]);
+  assert.ok(Math.abs(between.travel(place) - 1.3) < 1e-9);
+  const seen = between.update(place, { dt: 0.5, follow: false, rest: true })[1];
+  assert.ok(seen > 0 && seen < 1);
+  assert.equal(between.update(place + 0.1, { dt, follow: false })[1], 1);
+});
+
+test("arriving by the hero button, the menu, a link or the keyboard plays the lighting of the text", async () => {
+  const { WORDS_PER_SECOND } = await import("../src/experience/reading.js");
+  /** Seconds from the first word to the last one, without more scroll. */
+  const play = (page, step, how) => {
+    let ticks = 0, first = 0;
+    while (page.dim(step) > 0) {
+      assert.ok(++ticks < 400, `${how}: the text of step ${step} never completes`);
+      page.tick();
+      if (!first && page.dim(step) < WORDS[step]) first = ticks;
+    }
+    const seconds = (ticks - first) * 0.05, expected = WORDS[step] / WORDS_PER_SECOND;
+    assert.ok(Math.abs(seconds - expected) < 0.4, `${how}: step ${step} lights up in ${seconds} s, not ${expected}`);
+  };
+  const page = await start("arrive", { motion: true });
+  page.tick();
+  await page.until(() => page.root.classList.contains("control-loop-scene"), "the scene never loaded");
+  page.links[0].events.click({ preventDefault() {} });
+  play(page, 1, "hero button");
+  page.controls[3].events.click();
+  play(page, 5, "menu");
+  for (const step of [2, 3, 4]) assert.equal(page.dim(step), WORDS[step], `step ${step} was skipped, not read`);
+  page.fire("keydown", { key: "PageDown" });
+  page.scroll(6 * page.height);
+  play(page, 6, "Page Down");
+  page.controls[2].events.click();
+  play(page, 2, "menu, back to a skipped step");
+  page.controls[1].events.click();
+  for (let i = 0; i < 40; i++) page.tick();
+  assert.equal(page.dim(1), 0, "a text already lit stays lit");
+  // The wheel over a text that is playing does not stop it.
+  page.fire("keydown", { key: " " });
+  page.scroll(3 * page.height);
+  for (let i = 0; page.dim(3) === WORDS[3] && i < 100; i++) page.tick();
+  page.fire("wheel");
+  page.scroll(2.8 * page.height);
+  for (let i = 0; i < 40; i++) page.tick();
+  assert.equal(page.dim(3), 0, "Space, then the wheel");
+
+  const linked = await start("arrive-by-link", { motion: true, hash: "#cl-5" });
+  linked.tick();
+  await linked.until(() => linked.root.classList.contains("control-loop-scene"), "the scene never loaded");
+  assert.equal(linked.dim(5), WORDS[5], "the text is complete before anybody sees it");
+  play(linked, 5, "link");
+  assert.equal(linked.dim(1), WORDS[1]);
+  linked.get("pause").events.click();
+  linked.controls[1].events.click();
+  linked.tick();
+  assert.equal(linked.dim(1), 0, "paused, the text is complete at once");
 });
 
 test("without any renderer the page goes back to the plain content and stays there", async () => {
