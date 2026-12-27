@@ -1,7 +1,7 @@
 ---
 import "@fontsource-variable/geist/wght.css";
 import "../styles/global.css";
-import { EMAIL, GITHUB, SITE_NAME, locales, ui, type Locale } from "../i18n";
+import { EMAIL, GITHUB, HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
 import { publishedIn, type Alternates } from "../lib/content";
 
 interface Props {
@@ -19,6 +19,9 @@ const hasNotes = (await publishedIn("notes", locale)).length > 0;
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const path = alternates?.[locale];
 const others = locales.filter((other) => other !== locale);
+// public/og.png shows the name and the hero, in English on every page.
+const image = absolute("/og.png");
+const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
 ---
 
 <!doctype html>
@@ -41,6 +44,13 @@ const others = locales.filter((other) => other !== locale);
           <meta property="og:title" content={title} />
           <meta property="og:description" content={description} />
           <meta property="og:locale" content={t.ogLocale} />
+          <meta property="og:image" content={image} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta property="og:image:alt" content={imageAlt} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:image" content={image} />
+          <meta name="twitter:image:alt" content={imageAlt} />
           {others.filter((other) => alternates![other]).map((other) => <meta property="og:locale:alternate" content={ui[other].ogLocale} />)}
         </>
       ) : (
@@ -48,8 +58,9 @@ const others = locales.filter((other) => other !== locale);
       )
     }
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href={t.feed} />
-    <!-- No favicon yet: an empty one avoids a failed request. -->
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <a class="skip" href="#content">{t.skip}</a>
