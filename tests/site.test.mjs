@@ -183,3 +183,40 @@ test("a published note with an empty date fails the build", () => {
     (error) => /A published note needs a date/.test(`${error.stdout}${error.stderr}`),
   );
 });
+
+/** Width and height of a PNG, read from its IHDR chunk. */
+function pngSize(dir, path) {
+  assert.ok(existsSync(join(dir, path)), `${path} is missing from the build`);
+  const data = readFileSync(join(dir, path));
+  assert.equal(data.subarray(1, 4).toString(), "PNG", path);
+  return [data.readUInt32BE(16), data.readUInt32BE(20)];
+}
+
+test("every page with Open Graph has a share image and a Twitter card", () => {
+  for (const out of [dist, published]) {
+    for (const page of pages(out)) {
+      const meta = Object.fromEntries(tags(read(out, page), "meta").map((m) => [m.property ?? m.name, m.content]));
+      if (!meta["og:url"]) continue;
+      assert.equal(meta["og:image"], `${SITE}/og.png`, page);
+      assert.deepEqual([meta["og:image:width"], meta["og:image:height"]], ["1200", "630"], page);
+      assert.ok(meta["og:image:alt"], `${page}: og:image:alt`);
+      assert.equal(meta["twitter:card"], "summary_large_image", page);
+      assert.equal(meta["twitter:image"], meta["og:image"], page);
+      assert.equal(meta["twitter:image:alt"], meta["og:image:alt"], page);
+    }
+    assert.deepEqual(pngSize(out, "og.png"), [1200, 630]);
+  }
+});
+
+test("every page links a favicon in SVG, ICO and touch sizes", () => {
+  for (const page of pages(dist)) {
+    const links = tags(read(dist, page), "link");
+    for (const [rel, href] of [["icon", "/favicon.ico"], ["icon", "/favicon.svg"], ["apple-touch-icon", "/apple-touch-icon.png"]]) {
+      assert.ok(links.some((l) => l.rel === rel && l.href === href), `${page}: ${href}`);
+      assert.ok(existsSync(join(dist, href)), `${href} is missing from the build`);
+    }
+  }
+  assert.match(read(dist, "favicon.svg"), /<svg[^>]*viewBox=/);
+  assert.equal(readFileSync(join(dist, "favicon.ico")).readUInt32LE(0), 0x10000, "favicon.ico is not an icon file");
+  assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
+});
