@@ -73,7 +73,7 @@ async function start(name, { canvas2d = true } = {}) {
     return elements.get(id);
   };
   const stops = LAYERS.map((layer, i) => {
-    const el = new Element(`stop-${i}`); el.dataset.layer = String(layer); return el;
+    const el = new Element(`stop-${i}`); el.dataset.layer = String(layer); el.dataset.words = String(WORDS[i]); return el;
   });
   const phases = Array.from({ length: 3 }, (_, i) => new Element(`phase-${i}`));
   const chapters = Array.from({ length: 5 }, (_, i) => new Element(`chapter-${i}`));
@@ -129,36 +129,73 @@ async function start(name, { canvas2d = true } = {}) {
   };
 }
 
-test("a text lights up before its step, is complete with room to read it, and never dims again", async () => {
-  const { createReading, travel } = await import("../src/experience/reading.js");
-  const LAST = LAYERS.length - 1;
-  for (let step = 1; step <= LAST; step++) {
-    const reading = createReading(LAYERS.length);
-    const seen = [];
-    for (let q = step - 1; q <= step + 0.0001; q += 0.01) seen.push([q, reading.update(q)[step]]);
-    assert.equal(seen[0][1], 0, `step ${step} starts dim`);
-    assert.ok(seen.some(([, light]) => light > 0.3 && light < 0.7), `step ${step} lights up gradually`);
-    for (const [q, light] of seen) if (light > 0) assert.ok(travel(q) > step - 0.26, `step ${step} lights up before it is on screen`);
-    // Lit before the stop, and the scene still holds after it.
-    const lit = seen.find(([, light]) => light === 1)[0];
-    assert.ok(lit < step - 0.05, `step ${step} is lit too late: ${lit}`);
-    if (step < LAST) assert.equal(travel(step + 0.3), step);
-    // Going back does not dim what was read, not even a text left halfway.
-    assert.equal(reading.update(step - 0.6)[step], 1);
-    const half = createReading(LAYERS.length);
-    const reached = half.update(step - 0.25)[step];
-    assert.ok(reached > 0 && reached < 1);
-    assert.equal(half.update(step - 0.4)[step], reached);
+/** Words of each step, as in the Spanish texts. */
+const WORDS = [0, 36, 17, 10, 11, 49, 27];
+/** Walks the scroll from one step to another at a speed in screen hundredths per second; returns what each frame shows. */
+function walk(reading, scrollFor, from, to, speed, dt = 1 / 60) {
+  const frames = [];
+  let q = from, time = 0;
+  while (q < to) {
+    const segment = Math.min(Math.floor(q), WORDS.length - 2);
+    q = Math.min(to, q + (speed * dt) / scrollFor(WORDS[segment + 1]));
+    time += dt;
+    frames.push({ q, time, lights: reading.update(q, { dt }) });
   }
-  assert.equal(createReading(LAYERS.length).update(0)[0], 1, "the first layer is lit from the start");
+  return frames;
+}
+
+test("a text starts to light up once its layer has settled, at the same scroll per word in every layer", async () => {
+  const { createReading, scrollFor, WORD_SCROLL } = await import("../src/experience/reading.js");
+  for (let step = 1; step < WORDS.length; step++) {
+    const reading = createReading(WORDS);
+    const frames = walk(reading, scrollFor, step - 1, step, 8);
+    const first = frames.find(({ lights }) => lights[step] > 0);
+    const lit = frames.find(({ lights }) => lights[step] === 1);
+    assert.equal(reading.travel(first.q), step, `step ${step} lights up while it arrives`);
+    assert.ok(lit && lit.q < step, `step ${step} is not complete at its stop`);
+    const perWord = ((lit.q - first.q) * scrollFor(WORDS[step])) / WORDS[step];
+    assert.ok(Math.abs(perWord - WORD_SCROLL) < 0.25, `step ${step}: ${perWord} per word`);
+    if (step < WORDS.length - 1) assert.equal(reading.travel(step + 0.1), step, "the scene holds after the text is lit");
+  }
 });
 
-test("without lighting, or on the way to a chosen layer, the text is complete", async () => {
+test("a flick does not light a text faster than the reading pace, and it catches up on its own", async () => {
+  const { createReading, WORDS_PER_SECOND } = await import("../src/experience/reading.js");
+  const reading = createReading(WORDS);
+  let time = 0, light = 0, longest = 0;
+  while (light < 1 && time < 20) {
+    const next = reading.update(5, { dt: 1 / 60 })[5];
+    longest = Math.max(longest, next - light);
+    light = next;
+    time += 1 / 60;
+  }
+  assert.ok(Math.abs(time - WORDS[5] / WORDS_PER_SECOND) < 0.1, `${time} s`);
+  assert.ok(longest * WORDS[5] < 1, "more than one word in a frame");
+});
+
+test("whoever goes on finds the text complete before it fades, and going back never dims it", async () => {
+  const { createReading, scrollFor } = await import("../src/experience/reading.js");
+  for (let step = 1; step < WORDS.length - 1; step++) {
+    const reading = createReading(WORDS);
+    reading.update(step, { dt: 1 / 60 });
+    const frames = walk(reading, scrollFor, step, step + 1, 400);
+    const fading = frames.find(({ q }) => reading.travel(q) > step + 0.26);
+    assert.equal(fading.lights[step], 1, `step ${step} fades half lit`);
+    assert.equal(reading.update(step - 0.5, { dt: 1 / 60 })[step], 1);
+  }
+  const half = createReading(WORDS);
+  const reached = walk(half, () => 60, 0, 0.7, 5).at(-1).lights[1];
+  assert.ok(reached > 0 && reached < 1);
+  assert.equal(half.update(0.3, { dt: 1 / 60 })[1], reached);
+  assert.equal(createReading(WORDS).update(0)[0], 1, "the first layer is lit from the start");
+});
+
+test("with the motion paused, or on the way to a chosen layer, the text is complete at once", async () => {
   const { createReading } = await import("../src/experience/reading.js");
-  const still = createReading(LAYERS.length);
-  assert.equal(still.update(0.65, { lit: true })[1], 1);
-  assert.equal(still.update(0.65)[1], 1, "it stays lit when the motion resumes");
-  const jump = createReading(LAYERS.length);
+  const still = createReading(WORDS);
+  assert.equal(still.update(0.7, { lit: true })[1], 1);
+  assert.equal(still.update(0.7)[1], 1, "it stays lit when the motion resumes");
+  const jump = createReading(WORDS);
   assert.ok(jump.update(2.6, { jump: 5 }).every((light) => light === 1));
   const after = jump.update(5);
   assert.equal(after[5], 1);

@@ -364,3 +364,20 @@ test("each explained layer marks its key phrase inside the approved text, in one
     }
   }
 });
+
+test("the scroll of each step fits its text, and Work stays about six screens down", async () => {
+  const { END_HOLD, scrollFor } = await import("../src/experience/reading.js");
+  for (const page of HOMES) {
+    const html = read(dist, page);
+    const stops = tags(html, "div").filter((tag) => tag.class === "scroll-stop");
+    const words = (part) => [...part.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(KEY, "$1")).join(" ").match(/\S+/g).length;
+    const phases = chapterOf(html, "case").split("data-phase=").slice(1);
+    const expected = [0, words(chapterOf(html, "approach")), ...phases.map(words), words(chapterOf(html, "barrilete")), words(chapterOf(html, "about"))];
+    assert.deepEqual(stops.map((stop) => Number(stop["data-words"])), expected, page);
+    const heights = stops.map((stop) => Number(stop.style.match(/--scroll:\s*([\d.]+)/)[1]));
+    heights.slice(0, -1).forEach((height, i) => assert.ok(Math.abs(height - scrollFor(expected[i + 1])) < 0.01, `${page}: step ${i}`));
+    assert.equal(heights.at(-1), 100 + END_HOLD, page);
+    const screens = heights.reduce((a, b) => a + b) / 100;
+    assert.ok(screens <= 6.05, `${page}: Work is ${screens} screens down`);
+  }
+});
