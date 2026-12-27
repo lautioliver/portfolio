@@ -19,7 +19,8 @@ const cases = defineCollection({
 const notes = defineCollection({
   loader: glob({ pattern: "{en,es}/*.md", base: "./src/content/notes" }),
   schema: entry
-    .extend({ date: z.coerce.date().optional() })
+    // An empty `date:` is null in YAML, which would be coerced to 1970.
+    .extend({ date: z.preprocess((value) => value ?? undefined, z.coerce.date().optional()) })
     .refine((note) => note.draft || note.date, { message: "A published note needs a date", path: ["date"] }),
 });
 
