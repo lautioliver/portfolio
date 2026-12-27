@@ -17,7 +17,7 @@ const locale = /^\/es(\/|$)/.test(Astro.url.pathname) ? "es" : "en";
 const t = ui[locale];
 ---
 
-<Base locale={locale} title={`${t.lost.title.replace(/\.$/, "")} — ${SITE_NAME}`} description={t.lost.title} hasNotes={false} bare bodyClass="lost">
+<Base locale={locale} title={`${t.lost.title.replace(/\.$/, "")} — ${SITE_NAME}`} description={t.lost.title} bare bodyClass="lost">
   <h1>{t.lost.title}</h1>
   <div class="kite" aria-hidden="true">
     <div class="kite-body">

@@ -11,9 +11,8 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = ui[locale];
-const notes = await publishedIn("notes", locale);
 const groups = [
-  { ...t.articles, pieces: notes },
+  { ...t.articles, pieces: await publishedIn("notes", locale) },
   { ...t.cases, pieces: await publishedIn("cases", locale) },
 ].filter(({ pieces }) => pieces.length > 0);
 const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].engineeringPath]));
@@ -21,7 +20,7 @@ const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].engineeringPa
 const intro = t.intro[3];
 ---
 
-<Base locale={locale} title={`${t.engineering} — ${SITE_NAME}`} description={intro} alternates={alternates} hasNotes={notes.length > 0}>
+<Base locale={locale} title={`${t.engineering} — ${SITE_NAME}`} description={intro} alternates={alternates}>
   <h1>{t.engineering}</h1>
   <p class="lead">{intro}</p>
   {

@@ -32,3 +32,7 @@ The site is published on AWS Amplify (Gen 3) as static files. There, an address 
 - The adapter sets the cache of the published files and documents no option for it: pages, `robots.txt`, icons and images outside `/_astro/` go from `max-age=3` to `max-age=3600`. A visitor who comes back within an hour can see the page from before a deploy; the owner accepted it on 2026-12-27. Files in `/_astro/`, whose names change with their content, go to one year.
 - The adapter and its dependencies are installed to build the site. One of them, `tar`, has open advisories (`npm audit`); it runs only during the build.
 - Going back is removing the adapter, `amplify.jsonc` and `prerender = false`: the site is again a folder of static files, without a page for unknown addresses.
+
+## Amendment 2026-12-27
+
+[ADR-004](ADR-004-one-engineering-section.md) takes the notes out of the menu, so the pages no longer tell `Base.astro` whether there are notes. Rule 3 stands: neither the 404 page nor that layout reads the content collections.

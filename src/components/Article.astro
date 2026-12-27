@@ -3,7 +3,7 @@ import { render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import PieceMeta from "./PieceMeta.astro";
 import { SITE_NAME, ui } from "../i18n";
-import { publishedIn, type Piece } from "../lib/content";
+import type { Piece } from "../lib/content";
 
 interface Props {
   piece: Piece;
@@ -13,13 +13,12 @@ const { piece } = Astro.props;
 const { entry, locale, alternates } = piece;
 const t = ui[locale];
 const { Content, headings } = await render(entry);
-const hasNotes = (await publishedIn("notes", locale)).length > 0;
 // With fewer headings than this, a table of contents is longer than the help it gives.
 const sections = headings.filter(({ depth }) => depth === 2);
 const hasContents = sections.length >= 3;
 ---
 
-<Base locale={locale} title={`${entry.data.title} — ${SITE_NAME}`} description={entry.data.summary} alternates={alternates} type="article" hasNotes={hasNotes}>
+<Base locale={locale} title={`${entry.data.title} — ${SITE_NAME}`} description={entry.data.summary} alternates={alternates} type="article">
   <article class="article">
     <a class="back" href={t.engineeringPath}><span aria-hidden="true">← </span>{t.engineering}</a>
     <h1>{entry.data.title}</h1>

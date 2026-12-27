@@ -325,7 +325,7 @@ footer a:first-child {
     margin: 44px 0 52px;
   }
 
-  /* The five links in one line at 360 px, as in the home. */
+  /* The links in one line from 320 px, as in the home. */
   header nav {
     gap: 6px 14px;
     font-size: 14px;
