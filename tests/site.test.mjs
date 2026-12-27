@@ -1,0 +1,222 @@
+// Builds the site into temporary copies of the project and checks what would be published.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { after, before, test } from "node:test";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const SITE = "https://lautioliver.com";
+const temporary = [];
+
+/** Builds a copy of the project, with extra content files, and returns its output folder. */
+function build(extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "portfolio-test-"));
+  temporary.push(dir);
+  for (const name of ["src", "public", "astro.config.mjs", "tsconfig.json", "package.json"]) {
+    cpSync(join(ROOT, name), join(dir, name), { recursive: true });
+  }
+  // Every package is linked, not the whole folder: Astro's content cache lives in node_modules.
+  mkdirSync(join(dir, "node_modules"));
+  for (const name of readdirSync(join(ROOT, "node_modules"))) {
+    if (![".astro", ".vite"].includes(name)) symlinkSync(join(ROOT, "node_modules", name), join(dir, "node_modules", name));
+  }
+  for (const [path, text] of Object.entries(extra)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  execFileSync(process.execPath, [join(dir, "node_modules/astro/bin/astro.mjs"), "build"], {
+    cwd: dir,
+    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
+    stdio: "pipe",
+  });
+  return join(dir, "dist");
+}
+
+const files = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
+
+function read(dir, path) {
+  assert.ok(existsSync(join(dir, path)), `${path} is missing from the build`);
+  return readFileSync(join(dir, path), "utf8");
+}
+
+const fileFor = (pathname) => {
+  const path = decodeURIComponent(pathname).slice(1);
+  return path === "" || path.endsWith("/") ? `${path}index.html` : path;
+};
+
+const pages = (dir) => files(dir).filter((file) => file.endsWith(".html"));
+const urlOf = (file) => `${SITE}/${file.replace(/index\.html$/, "")}`;
+const attributes = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))].map((m) => attributes(m[0]));
+
+const DRAFT_TEXT = [
+  "Un test que no puede fallar no prueba nada",
+  "A test that can",
+  "mutation testing",
+  "209",
+  "un-test-que-no-puede-fallar",
+  "a-test-that-cant-fail",
+];
+
+const fixtureNote = (title) =>
+  `---\ntitle: "${title}"\nsummary: "Fixture summary."\nkey: "fixture"\ndate: 2026-01-15\n---\n\nFixture body.\n`;
+
+let dist;
+let published;
+
+before(() => {
+  dist = build();
+  published = build({
+    "src/content/notes/en/fixture-note.md": fixtureNote("Fixture note"),
+    "src/content/notes/es/nota-de-prueba.md": fixtureNote("Nota de prueba"),
+  });
+});
+
+after(() => temporary.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+test("drafts are not in the build output", () => {
+  for (const out of [dist, published]) {
+    for (const file of files(out).filter((name) => /\.(html|xml|txt|css|js|json)$/.test(name))) {
+      const text = `${file}\n${read(out, file)}`;
+      for (const draft of DRAFT_TEXT) assert.ok(!text.includes(draft), `${file} contains draft text: ${draft}`);
+    }
+  }
+});
+
+test("without published notes there is no Notes section or nav link", () => {
+  for (const file of ["index.html", "es/index.html"]) {
+    const html = read(dist, file);
+    assert.match(html, /id="(work|trabajo)"/);
+    assert.doesNotMatch(html, /#(notes|notas)"|id="(notes|notas)"/);
+  }
+});
+
+test("a published note appears in the home, its page, the sitemap and the feed", () => {
+  for (const [home, section, path, feed, title] of [
+    ["index.html", "notes", "notes/fixture-note/", "rss.xml", "Fixture note"],
+    ["es/index.html", "notas", "es/notas/nota-de-prueba/", "es/rss.xml", "Nota de prueba"],
+  ]) {
+    const html = read(published, home);
+    assert.ok(html.includes(`id="${section}"`) && html.includes(`#${section}"`), `${home} lacks the Notes section or link`);
+    assert.ok(html.includes(`href="/${path}"`), `${home} does not link the note`);
+    assert.ok(read(published, `${path}index.html`).includes(title));
+    assert.ok(read(published, "sitemap.xml").includes(`<loc>${SITE}/${path}</loc>`));
+    assert.ok(read(published, feed).includes(`<link>${SITE}/${path}</link>`));
+  }
+});
+
+test("every internal link and asset resolves", () => {
+  for (const out of [dist, published]) {
+    let checked = 0;
+    for (const page of pages(out)) {
+      const html = read(out, page);
+      const references = [...html.matchAll(/\s(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+      const sheets = files(out).filter((file) => file.endsWith(".css"));
+      for (const sheet of sheets) references.push(...[...read(out, sheet).matchAll(/url\(["']?([^"')]+)/g)].map((m) => m[1]));
+      for (const reference of references) {
+        const url = new URL(reference, urlOf(page));
+        if (url.origin !== SITE) continue;
+        const target = fileFor(url.pathname);
+        const text = read(out, target);
+        if (url.hash) assert.ok(text.includes(`id="${url.hash.slice(1)}"`), `${page}: no ${url.hash} in ${target}`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked > 20, `only ${checked} internal references were found`);
+  }
+});
+
+test("each page has its language, canonical, reciprocal hreflang and Open Graph", () => {
+  for (const out of [dist, published]) {
+    const indexed = pages(out).filter((page) => page !== "404.html");
+    assert.ok(indexed.length >= 4, `only ${indexed.length} pages`);
+    const alternates = new Map();
+    for (const page of indexed) {
+      const html = read(out, page);
+      const lang = page.startsWith("es/") ? "es" : "en";
+      assert.equal(tags(html, "html")[0].lang, lang, page);
+      const links = tags(html, "link");
+      assert.equal(links.find((l) => l.rel === "canonical")?.href, urlOf(page), page);
+      const meta = Object.fromEntries(tags(html, "meta").map((m) => [m.property ?? m.name, m.content]));
+      assert.equal(meta["og:url"], urlOf(page), page);
+      for (const name of ["og:title", "og:description", "og:type", "og:locale", "description"]) assert.ok(meta[name], `${page}: ${name}`);
+      const hreflang = Object.fromEntries(links.filter((l) => l.hreflang).map((l) => [l.hreflang, l.href]));
+      assert.equal(hreflang[lang], urlOf(page), `${page}: hreflang to itself`);
+      assert.ok(hreflang.en && hreflang.es, `${page}: both languages`);
+      assert.equal(hreflang["x-default"], hreflang.en, page);
+      alternates.set(urlOf(page), hreflang);
+    }
+    for (const [url, hreflang] of alternates) {
+      for (const other of [hreflang.en, hreflang.es]) assert.deepEqual(alternates.get(other), hreflang, `${url} and ${other}`);
+    }
+    const listed = [...read(out, "sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(listed.sort(), [...alternates.keys()].sort());
+  }
+});
+
+test("the English hero is marked as English on the Spanish home", () => {
+  assert.match(read(dist, "es/index.html"), /<h1[^>]*lang="en"/);
+});
+
+test("robots.txt, the empty feeds and the 404 page are published", () => {
+  assert.match(read(dist, "robots.txt"), new RegExp(`Sitemap: ${SITE}/sitemap.xml`));
+  for (const feed of ["rss.xml", "es/rss.xml"]) {
+    const xml = read(dist, feed);
+    assert.match(xml, /<rss [^>]*version="2\.0"/);
+    for (const element of ["title", "link", "description", "language"]) assert.ok(xml.includes(`<${element}>`), `${feed}: ${element}`);
+    assert.doesNotMatch(xml, /<item>/);
+  }
+  assert.match(read(dist, "404.html"), /noindex/);
+});
+
+test("a published note with an empty date fails the build", () => {
+  const note = fixtureNote("Undated note").replace("date: 2026-01-15", "date:");
+  assert.throws(
+    () => build({ "src/content/notes/en/undated-note.md": note }),
+    (error) => /A published note needs a date/.test(`${error.stdout}${error.stderr}`),
+  );
+});
+
+/** Width and height of a PNG, read from its IHDR chunk. */
+function pngSize(dir, path) {
+  assert.ok(existsSync(join(dir, path)), `${path} is missing from the build`);
+  const data = readFileSync(join(dir, path));
+  assert.equal(data.subarray(1, 4).toString(), "PNG", path);
+  return [data.readUInt32BE(16), data.readUInt32BE(20)];
+}
+
+test("every page with Open Graph has a share image and a Twitter card", () => {
+  for (const out of [dist, published]) {
+    for (const page of pages(out)) {
+      const meta = Object.fromEntries(tags(read(out, page), "meta").map((m) => [m.property ?? m.name, m.content]));
+      if (!meta["og:url"]) continue;
+      assert.equal(meta["og:image"], `${SITE}/og.png`, page);
+      assert.deepEqual([meta["og:image:width"], meta["og:image:height"]], ["1200", "630"], page);
+      assert.ok(meta["og:image:alt"], `${page}: og:image:alt`);
+      assert.equal(meta["twitter:card"], "summary_large_image", page);
+      assert.equal(meta["twitter:image"], meta["og:image"], page);
+      assert.equal(meta["twitter:image:alt"], meta["og:image:alt"], page);
+    }
+    assert.deepEqual(pngSize(out, "og.png"), [1200, 630]);
+  }
+});
+
+test("every page links a favicon in SVG, ICO and touch sizes", () => {
+  for (const page of pages(dist)) {
+    const links = tags(read(dist, page), "link");
+    for (const [rel, href] of [["icon", "/favicon.ico"], ["icon", "/favicon.svg"], ["apple-touch-icon", "/apple-touch-icon.png"]]) {
+      assert.ok(links.some((l) => l.rel === rel && l.href === href), `${page}: ${href}`);
+      assert.ok(existsSync(join(dist, href)), `${href} is missing from the build`);
+    }
+  }
+  assert.match(read(dist, "favicon.svg"), /<svg[^>]*viewBox=/);
+  assert.equal(readFileSync(join(dist, "favicon.ico")).readUInt32LE(0), 0x10000, "favicon.ico is not an icon file");
+  assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
+});

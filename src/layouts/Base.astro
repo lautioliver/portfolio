@@ -1,0 +1,90 @@
+---
+import "@fontsource-variable/geist/wght.css";
+import "../styles/global.css";
+import { EMAIL, GITHUB, HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
+import { publishedIn, type Alternates } from "../lib/content";
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  /** The page in each language it exists in. A page without it (404) is not indexed. */
+  alternates?: Alternates;
+  type?: "website" | "article";
+}
+
+const { locale, title, description, alternates, type = "website" } = Astro.props;
+const t = ui[locale];
+const hasNotes = (await publishedIn("notes", locale)).length > 0;
+const absolute = (path: string) => new URL(path, Astro.site).href;
+const path = alternates?.[locale];
+const others = locales.filter((other) => other !== locale);
+// public/og.png shows the name and the hero, in English on every page.
+const image = absolute("/og.png");
+const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {
+      path ? (
+        <>
+          <link rel="canonical" href={absolute(path)} />
+          {Object.entries(alternates!).map(([lang, href]) => <link rel="alternate" hreflang={lang} href={absolute(href)} />)}
+          {alternates!.en && <link rel="alternate" hreflang="x-default" href={absolute(alternates!.en)} />}
+          <meta property="og:url" content={absolute(path)} />
+          <meta property="og:type" content={type} />
+          <meta property="og:site_name" content={SITE_NAME} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={description} />
+          <meta property="og:locale" content={t.ogLocale} />
+          <meta property="og:image" content={image} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta property="og:image:alt" content={imageAlt} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:image" content={image} />
+          <meta name="twitter:image:alt" content={imageAlt} />
+          {others.filter((other) => alternates![other]).map((other) => <meta property="og:locale:alternate" content={ui[other].ogLocale} />)}
+        </>
+      ) : (
+        <meta name="robots" content="noindex" />
+      )
+    }
+    <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href={t.feed} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <a class="skip" href="#content">{t.skip}</a>
+    <header>
+      <a class="name" href={t.home}>{SITE_NAME}</a>
+      <nav aria-label={t.navigation}>
+        <a href={`${t.home}#${t.workId}`}>{t.work}</a>
+        {hasNotes && <a href={`${t.home}#${t.notesId}`}>{t.notes}</a>}
+        <a href={`#${t.contactId}`}>{t.contact}</a>
+        {
+          others.map((other) => (
+            <a href={alternates?.[other] ?? ui[other].home} hreflang={other} lang={other}>
+              {ui[other].languageName}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+    <main id="content" tabindex="-1">
+      <slot />
+    </main>
+    <footer id={t.contactId}>
+      <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+      <a href={GITHUB}>GitHub</a>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Generados por los scripts de agentes
+__pycache__
+*.pyc
+.agent-kit/
+
+# Worktrees del aislamiento de Claude Code (subagentes)
+.claude/worktrees/
+
+# Store local de aprendizaje del proyecto (ADR-007, scripts/agents/learning.py)
+.barrilete/learning/
+
+# Site
+node_modules/
+dist/
+.astro/

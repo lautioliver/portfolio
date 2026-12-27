@@ -1,0 +1,15 @@
+---
+// A static host serves one 404 page for both languages.
+import Base from "../layouts/Base.astro";
+import { SITE_NAME, ui } from "../i18n";
+---
+
+<Base locale="en" title={`Page not found — ${SITE_NAME}`} description="Page not found">
+  <div class="article">
+    <h1>Page not found</h1>
+    <div class="prose">
+      <p><a href={ui.en.home}>Home</a></p>
+      <p lang="es">Página no encontrada. <a href={ui.es.home}>Inicio</a></p>
+    </div>
+  </div>
+</Base>
