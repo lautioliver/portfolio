@@ -1,0 +1,8 @@
+---
+import Article from "../../../components/Article.astro";
+import { paths } from "../../../lib/content";
+
+export const getStaticPaths = () => paths("notes", "es");
+---
+
+<Article piece={Astro.props.piece} />

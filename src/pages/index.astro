@@ -1,6 +1,5 @@
 ---
-// Stub: lists every note, drafts included.
-import { getCollection } from "astro:content";
-const notes = await getCollection("notes");
+import Home from "../components/Home.astro";
 ---
-<html><body>{notes.map((note) => <p>{note.data.title}</p>)}</body></html>
+
+<Home locale="en" />

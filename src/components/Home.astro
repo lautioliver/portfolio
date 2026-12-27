@@ -1,0 +1,52 @@
+---
+import Base from "../layouts/Base.astro";
+import { HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
+import { publishedIn } from "../lib/content";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = ui[locale];
+const cases = await publishedIn("cases", locale);
+const notes = await publishedIn("notes", locale);
+const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
+---
+
+<Base locale={locale} title={SITE_NAME} description={t.intro[0]} alternates={alternates}>
+  <h1 lang="en">{HERO.map((line) => <><span>{line}</span>{" "}</>)}</h1>
+  <div class="about">{t.intro.map((paragraph) => <p>{paragraph}</p>)}</div>
+  <section class="section" id={t.workId} aria-labelledby={`${t.workId}-heading`}>
+    <h2 id={`${t.workId}-heading`}>{t.work}</h2>
+    <div>
+      {
+        cases.map(({ entry, path }) => (
+          <article>
+            <h3><a href={path}>{entry.data.title}</a></h3>
+            <p>{entry.data.summary}</p>
+          </article>
+        ))
+      }
+      <article>
+        <h3><a href={t.barrilete.url}>Barrilete</a></h3>
+        <p>{t.barrilete.summary}</p>
+      </article>
+    </div>
+  </section>
+  {
+    notes.length > 0 && (
+      <section class="section" id={t.notesId} aria-labelledby={`${t.notesId}-heading`}>
+        <h2 id={`${t.notesId}-heading`}>{t.notes}</h2>
+        <div>
+          {notes.map(({ entry, path }) => (
+            <article>
+              <h3><a href={path}>{entry.data.title}</a></h3>
+              <p>{entry.data.summary}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    )
+  }
+</Base>
