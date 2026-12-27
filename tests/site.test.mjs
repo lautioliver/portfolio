@@ -250,3 +250,20 @@ test("every page links a favicon in SVG, ICO and touch sizes", () => {
   assert.equal(readFileSync(join(dist, "favicon.ico")).readUInt32LE(0), 0x10000, "favicon.ico is not an icon file");
   assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
 });
+
+test("both home pages expose eight Control Loop layers, a portrait and motion controls", () => {
+  for (const page of ["index.html", "es/index.html"]) {
+    const html = read(dist, page);
+    assert.match(html, /data-control-loop(?:\s|=|>)/, page);
+    assert.deepEqual([...html.matchAll(/data-chapter="([0-7])"/g)].map((m) => Number(m[1])), [0, 1, 2, 3, 4, 5, 6, 7], page);
+    assert.match(html, /id="pause"/, page);
+    assert.match(html, /src="\/control-loop\/lauti-portrait\.webp"/, page);
+    assert.equal([...html.matchAll(/class="scroll-stop"/g)].length, 8, page);
+    assert.match(html, /data-work="0"/, page);
+    // All chapters must remain readable without JavaScript; only the runtime can hide them.
+    assert.doesNotMatch(html, /<article[^>]*data-chapter[^>]*(?:\sinert|aria-hidden="true")/, page);
+  }
+  for (const page of pages(dist).filter((p) => p !== "index.html" && p !== "es/index.html")) {
+    assert.doesNotMatch(read(dist, page), /data-control-loop(?:\s|=|>)/, page);
+  }
+});
