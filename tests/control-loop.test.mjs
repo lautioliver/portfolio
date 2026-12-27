@@ -114,6 +114,7 @@ async function start(name, { canvas2d = true, motion = false, hash = "" } = {}) 
       return el;
     },
     hidden: false,
+    readyState: "loading",
     createTreeWalker(paragraph) {
       let done = false;
       return { currentNode: { step: paragraph.step, length: paragraph.textContent.length }, nextNode: () => !done && (done = true) };
@@ -299,6 +300,30 @@ test("arriving by the hero button, the menu, a link or the keyboard plays the li
   linked.controls[1].events.click();
   linked.tick();
   assert.equal(linked.dim(1), 0, "paused, the text is complete at once");
+});
+
+test("a page opened on a layer stays there when the browser jumps to the anchor on its own", async () => {
+  const page = await start("landing", { motion: true, hash: "#cl-5" });
+  page.tick();
+  await page.until(() => page.root.classList.contains("control-loop-scene"), "the scene never loaded");
+  page.scroll(5.7 * page.height);
+  page.tick();
+  assert.equal(page.scrollY, 5 * page.height);
+  document.readyState = "complete";
+  page.scroll(5.7 * page.height);
+  page.tick();
+  assert.equal(page.scrollY, 5 * page.height, "the last jump comes with the load");
+  page.scroll(5.7 * page.height);
+  page.tick();
+  assert.equal(page.scrollY, 5.7 * page.height, "after that the scroll is free");
+  // Whoever moves before the load is not held back.
+  const early = await start("landing-early", { motion: true, hash: "#cl-5" });
+  early.tick();
+  await early.until(() => early.root.classList.contains("control-loop-scene"), "the scene never loaded");
+  early.fire("wheel");
+  early.scroll(5.7 * early.height);
+  early.tick();
+  assert.equal(early.scrollY, 5.7 * early.height);
 });
 
 test("without any renderer the page goes back to the plain content and stays there", async () => {
