@@ -21,7 +21,7 @@ const hasNotes = (await publishedIn("notes", locale)).length > 0;
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const path = alternates?.[locale];
 const others = locales.filter((other) => other !== locale);
-// public/og.png shows the name and the hero, in English on every page.
+// public/og.png shows the logo, the name and the hero, in English on every page.
 const image = absolute("/og.png");
 const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
 ---
