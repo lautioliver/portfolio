@@ -252,6 +252,39 @@ test("every page links a favicon in SVG, ICO and touch sizes", () => {
   assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
 });
 
+test("favicon.ico carries the logo at 16 and 32 px", () => {
+  const ico = readFileSync(join(dist, "favicon.ico"));
+  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => [ico[6 + i * 16], ico[7 + i * 16]]);
+  assert.deepEqual(sizes, [[16, 16], [32, 32]], "favicon.ico sizes");
+});
+
+/** The strokes of the logo, without the background tile of the favicon. */
+const logoShapes = (svg) => [...svg.matchAll(/<(path|rect|circle)\b[^>]*>/g)]
+  .map((m) => [m[1], attributes(m[0])])
+  .filter(([, shape]) => shape.width !== "120");
+
+test("the header shows the logo of the favicon beside the name, in one home link, in both languages", () => {
+  const logo = logoShapes(read(dist, "favicon.svg"));
+  assert.deepEqual(logo.map(([name]) => name), ["path", "rect", "circle"]);
+  const withHeader = pages(published).filter((page) => page !== "404.html");
+  for (const page of ["index.html", "es/index.html"]) assert.ok(withHeader.includes(page), page);
+  for (const folder of ["work/", "es/trabajo/", "notes/", "es/notas/"]) assert.ok(withHeader.some((page) => page.startsWith(folder)), folder);
+  for (const page of withHeader) {
+    const header = read(published, page).match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? assert.fail(`${page}: no header`);
+    const home = page.startsWith("es/") ? "/es/" : "/";
+    const links = [...header.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]).filter((link) => /<svg\b/.test(link));
+    assert.equal(links.length, 1, `${page}: links with the logo`);
+    assert.equal(tags(links[0], "a")[0].href, home, page);
+    const [svg] = links[0].match(/<svg\b[\s\S]*?<\/svg>/);
+    assert.equal(links[0].replace(svg, "").replace(/<[^>]*>/g, "").trim(), "Lautaro Oliver", page);
+    // Decorative: the link is read once, and no id is repeated.
+    assert.equal(tags(svg, "svg")[0]["aria-hidden"], "true", page);
+    assert.doesNotMatch(svg, /<title|<desc|\sid=|aria-label/, page);
+    assert.equal(tags(svg, "svg")[0].viewBox, "0 0 120 120", page);
+    assert.deepEqual(logoShapes(svg), logo, page);
+  }
+});
+
 const HOMES = ["index.html", "es/index.html"];
 /** The mark of a key phrase, with nothing inside but its words. */
 const KEY = /<span class="key">([^<]+)<\/span>/g;
