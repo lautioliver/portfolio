@@ -316,6 +316,13 @@ test("a page opened on a layer stays there when the browser jumps to the anchor 
   page.scroll(5.7 * page.height);
   page.tick();
   assert.equal(page.scrollY, 5.7 * page.height, "after that the scroll is free");
+  // On the last layer, the jump goes past the end of the journey.
+  const last = await start("landing-last", { motion: true, hash: "#cl-6" });
+  last.tick();
+  await last.until(() => last.root.classList.contains("control-loop-scene"), "the scene never loaded");
+  last.scroll(6.7 * last.height);
+  last.tick();
+  assert.equal(last.scrollY, 6 * last.height);
   // Whoever moves before the load is not held back.
   const early = await start("landing-early", { motion: true, hash: "#cl-5" });
   early.tick();

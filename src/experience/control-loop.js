@@ -47,6 +47,8 @@ let still = 0;
 /** Without a change for this long, the scroll has ended; between two layers it may be only a pause. */
 const SCROLL_END = 0.1;
 const SCROLL_PAUSE = 0.6;
+/** The step that the address of the page asks for, until the page has loaded or the reader moves. */
+let landing = -1;
 let elapsed = 0;
 let lastDraw = 0;
 let drawn = "";
@@ -65,6 +67,7 @@ const text = {
 
 function goToStep(step, instant = paused || reduced.matches) {
   follow = false;
+  landing = -1;
   const top = stops[step].getBoundingClientRect().top + window.scrollY;
   window.scrollTo({ top, behavior: instant ? "instant" : "smooth" });
 }
@@ -176,6 +179,13 @@ function frame(now) {
   // The words keep their pace in seconds also where the scene draws slowly.
   const sinceLast = lastDraw ? Math.min((now - lastDraw) / 1000, 0.25) : 0;
   lastDraw = now;
+  if (landing >= 0) {
+    // While it loads, the browser also jumps to the anchor, which is the text and not its place in the scroll.
+    const step = landing;
+    const loaded = document.readyState === "complete";
+    if (Math.abs(stops[step].getBoundingClientRect().top) > 1) goToStep(step, true);
+    landing = loaded ? -1 : step;
+  }
   const target = scrollSteps();
   // Paused or with reduced motion there is no travel: each step is a still picture.
   if (paused) position = Math.round(reading.travel(target));
@@ -257,9 +267,18 @@ experience.querySelectorAll('a[href^="#cl-"]').forEach((link) =>
 );
 const SCROLL_KEYS = ["PageDown", "PageUp", " ", "ArrowDown", "ArrowUp", "Home", "End"];
 addEventListener("keydown", ({ key }) => {
-  if (SCROLL_KEYS.includes(key)) follow = false;
+  if (!SCROLL_KEYS.includes(key)) return;
+  follow = false;
+  landing = -1;
 });
-for (const gesture of ["wheel", "touchmove"]) addEventListener(gesture, () => (follow = true), { passive: true });
+for (const gesture of ["wheel", "touchmove"]) {
+  addEventListener(gesture, () => {
+    follow = true;
+    landing = -1;
+  }, { passive: true });
+}
+// The scroll bar.
+addEventListener("pointerdown", () => (landing = -1));
 /** A link from elsewhere to one layer, such as /#cl-barrilete. */
 function goToHash() {
   const step = stops.findIndex((stop) => `#${stop.dataset.anchor}` === location.hash);
@@ -284,6 +303,7 @@ changeActive(0);
 const observer = new ResizeObserver(layout);
 [experience, ...chapters].forEach((el) => observer.observe(el));
 goToHash();
+landing = stops.findIndex((stop) => `#${stop.dataset.anchor}` === location.hash);
 requestAnimationFrame(frame);
 // The text paints first; compiling Three.js waits for it.
 requestAnimationFrame(() => setTimeout(loadScene));
