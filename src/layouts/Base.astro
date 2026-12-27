@@ -67,7 +67,15 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
   <body class:list={[controlLoop && "control-loop-home"]}>
     <a class="skip" href="#content">{t.skip}</a>
     <header class:list={[controlLoop && "header"]}>
-      <a class="name" href={t.home}>{SITE_NAME}</a>
+      <a class="name" href={t.home}>
+        {/* The logo, drawn as in public/favicon.svg but without its background. */}
+        <svg viewBox="0 0 120 120" width="24" height="24" aria-hidden="true">
+          <path d="M21 15 V60 A39 39 0 1 0 40.5 26.225" stroke="#e7e7e3" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <rect x="45" y="45" width="30" height="30" rx="1.5" transform="rotate(45 60 60)" stroke="#f3a573" stroke-width="5" fill="none"/>
+          <circle cx="21" cy="15" r="5" fill="#f3a573"/>
+        </svg>
+        {SITE_NAME}
+      </a>
       <nav aria-label={t.navigation}>
         <a href={`${t.home}#${t.workId}`}>{t.work}</a>
         {hasNotes && <a href={`${t.home}#${t.notesId}`}>{t.notes}</a>}
