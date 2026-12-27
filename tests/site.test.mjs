@@ -33,7 +33,7 @@ function build(extra = {}) {
     env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
     stdio: "pipe",
   });
-  return join(dir, "dist");
+  return join(dir, ".amplify/static");
 }
 
 const files = (dir) =>
