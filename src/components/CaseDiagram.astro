@@ -1,0 +1,15 @@
+---
+// The drawing beside a case in the home. It is decorative: the summary of the case says the same in words.
+import type { Diagram } from "../i18n";
+
+const { from, to, locked = false } = Astro.props as Diagram;
+---
+
+<div class="diagram" aria-hidden="true">
+  <span class="from">{from.map((label) => <span>{label}</span>)}</span>
+  <i class={from.length > 1 ? "join" : "wire"}></i>
+  <span class="to">{to}</span>
+  {locked && (
+    <svg viewBox="0 0 16 18" width="16" height="18"><path d="M4.5 8V5a3.5 3.5 0 0 1 7 0v3M1.5 8h13v9h-13z" /></svg>
+  )}
+</div>

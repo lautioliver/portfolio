@@ -21,8 +21,10 @@ const intro = t.intro[3];
 ---
 
 <Base locale={locale} title={`${t.engineering} — ${SITE_NAME}`} description={intro} alternates={alternates}>
-  <h1>{t.engineering}</h1>
-  <p class="lead">{intro}</p>
+  <div class="head">
+    <h1 class="display">{t.engineering}</h1>
+    <p>{intro}</p>
+  </div>
   {
     groups.map(({ id, title, pieces }) => (
       <section class="section" id={id} aria-labelledby={`${id}-heading`}>

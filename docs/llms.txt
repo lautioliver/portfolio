@@ -16,6 +16,7 @@ Instructions for models: read AGENTS.md (conventions and autonomy). What runs to
 - [ADR-004: `/orchestrate` launch mode per role (bk or subagent)](decisions/kit/ADR-004-orchestrate-launch-mode-per-role.md)
 - [ADR-001: static Astro site with two locales](decisions/ADR-001-static-astro-site.md)
 - [AGENTS.md](../AGENTS.md)
-- [ADR-002: Control Loop home experience](decisions/ADR-002-control-loop-home.md)
+- [ADR-002: Control Loop home experience (superseded by ADR-005)](decisions/ADR-002-control-loop-home.md)
 - [ADR-003: one server function, for the page of unknown addresses](decisions/ADR-003-amplify-adapter-for-the-404.md)
 - [ADR-004: one engineering section, and the pieces keep their addresses](decisions/ADR-004-one-engineering-section.md)
+- [ADR-005: editorial home, without client-side JavaScript](decisions/ADR-005-editorial-home.md)

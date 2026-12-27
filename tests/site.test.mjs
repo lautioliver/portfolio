@@ -483,7 +483,8 @@ test("no published page runs JavaScript, and the 3D home left nothing behind", (
   }
   assert.ok(!existsSync(join(dist, "control-loop/three-license.txt")), "the license of Three.js is still published");
   assert.equal(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies.three, undefined);
-  for (const file of files(dist).filter((name) => name.endsWith(".js"))) assert.ok(read(dist, file).length < 5_000, `${file} is too big for the string of the 404 page`);
+  // The string of the 404 page travels inside that page.
+  assert.deepEqual(files(dist).filter((name) => name.endsWith(".js")), []);
 });
 
 const LOST = {

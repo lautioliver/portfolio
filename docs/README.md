@@ -20,6 +20,7 @@ Rules:
 - [ADR-003](decisions/kit/ADR-003-minimal-ddd-glossary-and-contexts.md) — every project gets a domain glossary and a bounded-context map, with the rules the agents apply to them
 - [ADR-004](decisions/kit/ADR-004-orchestrate-launch-mode-per-role.md) — `/orchestrate` launches each role as a `bk` agent or a subagent, per `roles.yml` (accepted)
 - [ADR-001](decisions/ADR-001-static-astro-site.md) — static Astro site, English at `/` and Spanish at `/es/`
-- [ADR-002](decisions/ADR-002-control-loop-home.md) — home-only progressive Three.js Control Loop experience
+- [ADR-002](decisions/ADR-002-control-loop-home.md) — home-only progressive Three.js Control Loop experience (superseded by ADR-005)
 - [ADR-003](decisions/ADR-003-amplify-adapter-for-the-404.md) — one server function, through the Amplify adapter, for the page of unknown addresses
 - [ADR-004](decisions/ADR-004-one-engineering-section.md) — one engineering section for articles and cases, which keep their addresses
+- [ADR-005](decisions/ADR-005-editorial-home.md) — editorial home, static and without client-side JavaScript
