@@ -63,6 +63,9 @@ html:not(.motion-paused) .hero-copy.active:not([style]) { opacity: 1; visibility
 .action:hover { background: #ffd1ad; border-color: #ffd1ad; color: #15120f; }
 .action.subtle, .control-loop-home .workflow-tabs button { background: #13171c; border-color: #8e9bad59; color: #dedbd7; }
 .action.subtle:hover, .workflow-tabs button:hover { border-color: var(--accent); color: var(--accent); }
+/* A link quieter than the buttons beside it. */
+.aside { align-self: center; padding: 5px 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; text-decoration-color: #8e9bad80; text-underline-offset: 4px; }
+.aside:hover { color: var(--accent); text-decoration-color: currentColor; }
 .control-loop-home .workflow-tabs button { min-height: 32px; padding: 6px 13px; font: 500 12px var(--mono); }
 .control-loop-home .workflow-tabs button.selected { background: #33241b; border-color: var(--accent); color: #f6cdb1; }
 

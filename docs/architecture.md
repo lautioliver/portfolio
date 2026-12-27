@@ -2,7 +2,7 @@
 
 > What runs today. If the code says otherwise, the code wins and this file is fixed in the same PR.
 
-A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-site.md)). The build writes plain HTML, CSS, fonts, JavaScript for the home experience and XML into `dist/`. There is no server, database or deploy configuration. The home progressively enhances its static content with Three.js ([ADR-002](decisions/ADR-002-control-loop-home.md)); article pages remain script-free.
+A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-site.md)), published on AWS Amplify (Gen 3). The build writes plain HTML, CSS, fonts, JavaScript and XML, and one server function that only answers unknown addresses, and `/_image` with a plain 404 ([ADR-003](decisions/ADR-003-amplify-adapter-for-the-404.md)). The Amplify adapter leaves both in `.amplify/` (`static/` and `compute/`), the folder that `amplify.jsonc` publishes; `dist/` is an intermediate step. There is no database. The home progressively enhances its static content with Three.js ([ADR-002](decisions/ADR-002-control-loop-home.md)); article pages remain script-free.
 
 ## Parts
 
@@ -24,17 +24,23 @@ A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-si
 | Which parts of the kite are fitted at each scroll step | `src/experience/kite-parts.js` |
 | Renderer for devices without WebGL (loads only there) | `src/experience/software-renderer.js` |
 | Control Loop styles and public portrait | `src/styles/control-loop.css`, `public/control-loop/` |
+| Page of unknown addresses, its string and its styles | `src/pages/404.astro`, `src/experience/lost-kite.js`, `src/styles/lost-kite.css` |
+| Pictures of the kite and its tail for that page | `src/assets/lost-kite/` |
+| What Amplify publishes | `amplify.jsonc` |
+| What keeps `/_image` closed (404) | `src/image-endpoint.ts`, set in `astro.config.mjs` |
 | Shared styles, accent colour and fonts (Geist and Geist Mono, from their packages) | `src/styles/global.css` |
 | Favicon, share image (`og.png`) and `robots.txt`, copied as they are | `public/` |
-| Tests of the built output, and of the Control Loop script | `tests/site.test.mjs`, `tests/control-loop.test.mjs` |
+| Tests of the built output and its server function, of the Control Loop script, and of the string of the 404 page | `tests/site.test.mjs`, `tests/control-loop.test.mjs`, `tests/lost-kite.test.mjs` |
 
 ## Flows
 
 - **A page:** a route in `src/pages/` renders a template inside `src/layouts/Base.astro`. English is at `/`, Spanish at `/es/`; cases at `/work/` and `/es/trabajo/`, notes at `/notes/` and `/es/notas/`. The file name is the URL slug.
 - **Home experience:** scroll advances through five layers in seven steps (the case has three: risk, review and decision). One kite stays in the scene and gains a part in each layer; the last one shows it complete, tied to the portrait. Between two steps the scene holds, travels, settles, and then the text lights up word by word; it stays lit from then on. The pace is two constants in `src/experience/reading.js`: `WORD_SCROLL` (scroll per word, which also gives each step its height) and `WORDS_PER_SECOND` (speed limit). Only the wheel and touch tie the words to the scroll: arriving by a button, the menu, a link, the keyboard or a reload, the text plays by time once the scene is at rest, and the skipped ones wait. The text is beside the scene in wide windows and below it in narrow ones. The text is laid out first and the 3D arrives after it. Without JavaScript or without any renderer, the same HTML is displayed in normal flow. While paused, or with reduced motion, each step is a still picture with its text lit.
+- **An unknown address:** Amplify looks for a file; if there is none, the server function renders `src/pages/404.astro` with status 404, in Spanish under `/es/` and in English elsewhere. A client that does not accept HTML gets plain text. The kite drifts away for less than 5 seconds and stops. It has a message, the kite and one link, to the home of that language, with no menu or footer (`bare` in `Base.astro`); the script delays the link 1.3 seconds to pull the kite back by its string, and leaves it alone with reduced motion, on a second click or when it opens a new tab. The page does not load Three.js: the kite and its tail are two stills of the home scene (`buildKite` and `lights` in `scene.js`, with a longer tail and a loose string), rendered once with a transparent background. If the kite of the home changes, they are redrawn by hand; the two positions they fix, the tail joint and the end of the string, are percentages in `lost-kite.css`.
 - **Translations:** two entries with the same `key` are one piece; hreflang, the sitemap and the language link come from it.
-- **Share image:** `public/og.png` repeats the name, the hero and the accent colour; if any of them changes, the image is redrawn by hand.
+- **Share image:** `public/og.png` repeats the logo, the name, the hero and the accent colour; if any of them changes, the image is redrawn by hand.
 - **Publishing a note:** set `draft: false` and add a `date` in both language files. The Notes section, its nav link, the pages, the sitemap entries and the feed items appear with it.
+- **Logo:** the header (`src/layouts/Base.astro`) and `apple-touch-icon.png` (180 px, square corners because iOS rounds them) show the logo. `favicon.svg` is its optical variant, with heavier shapes to read at 16 px, and `favicon.ico` (16 and 32 px) is rendered from it. The PNG and the ICO are made by hand: if a drawing changes, so do they.
 
 ## Run it locally
 

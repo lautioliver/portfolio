@@ -2,7 +2,7 @@
 import "../styles/control-loop.css";
 import KeyText from "./KeyText.astro";
 import { END_HOLD, scrollFor } from "../experience/reading.js";
-import { HERO, SITE_NAME, EMAIL, GITHUB, ui, type Locale } from "../i18n";
+import { HERO, SITE_NAME, EMAIL, GITHUB, SKILLS, ui, type Locale } from "../i18n";
 
 interface Props {
   locale: Locale;
@@ -85,7 +85,10 @@ const scrolls = steps.map((_, i) => (i < steps.length - 1 ? scrollFor(words[i + 
         <div class="workflow-tabs" role="group" aria-label={l("Workflow stages", "Etapas del flujo")}>
           {[l("Plan", "Planificar"), l("Build", "Implementar"), l("Review", "Revisar")].map((label, i) => <button type="button" data-work={String(i)} aria-pressed={i === 0 ? "true" : "false"} class:list={[i === 0 && "selected"]}>{label}</button>)}
         </div>
-        <a class="action" href={t.barrilete.url}>{l("Visit Barrilete", "Visitar Barrilete")}</a>
+        <div class="chapter-actions">
+          <a class="action" href={t.barrilete.url}>{l("Visit Barrilete", "Visitar Barrilete")}</a>
+          <a class="aside" href={SKILLS}>{l("Published skills on Skills Directory", "Skills publicadas en Skills Directory")}</a>
+        </div>
       </article>
       <article id="cl-about" class="chapter about-copy" data-chapter="4">
         <h2>{l("About", "Sobre mí")}</h2>

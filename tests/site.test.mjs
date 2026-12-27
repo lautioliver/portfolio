@@ -1,9 +1,10 @@
 // Builds the site into temporary copies of the project and checks what would be published.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -12,7 +13,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const SITE = "https://lautioliver.com";
 const temporary = [];
 
-/** Builds a copy of the project, with extra content files, and returns its output folder. */
+/** Builds a copy of the project, with extra content files, and returns the folder of its public files. */
 function build(extra = {}) {
   const dir = mkdtempSync(join(tmpdir(), "portfolio-test-"));
   temporary.push(dir);
@@ -33,7 +34,7 @@ function build(extra = {}) {
     env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
     stdio: "pipe",
   });
-  return join(dir, "dist");
+  return join(dir, ".amplify/static");
 }
 
 const files = (dir) =>
@@ -44,6 +45,35 @@ const files = (dir) =>
 function read(dir, path) {
   assert.ok(existsSync(join(dir, path)), `${path} is missing from the build`);
   return readFileSync(join(dir, path), "utf8");
+}
+
+/** What the hosting gets with the public files: the routes, and the folder of the server function. */
+const deployment = (dir) => ({
+  manifest: JSON.parse(read(join(dir, ".."), "deployment-manifest.json")),
+  compute: join(dir, "../compute/default"),
+});
+
+/** Starts the server function of a build; `get` asks it for an address, as the hosting does when no file answers. */
+async function serve(dir) {
+  const probe = createServer();
+  const port = await new Promise((done) => probe.listen(0, "127.0.0.1", () => done(probe.address().port)));
+  await new Promise((done) => probe.close(done));
+  const { compute } = deployment(dir);
+  const child = spawn(process.execPath, ["server/entry.mjs"], { cwd: compute, env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) }, stdio: "ignore" });
+  const get = (path) => fetch(`http://127.0.0.1:${port}${path}`, { redirect: "manual", headers: { accept: "text/html" } });
+  for (let tries = 0; ; tries++) {
+    try {
+      await get("/");
+      break;
+    } catch (error) {
+      if (tries > 100) {
+        child.kill();
+        throw error;
+      }
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+  return { get, stop: () => child.kill() };
 }
 
 const fileFor = (pathname) => {
@@ -107,8 +137,13 @@ after(() => temporary.forEach((dir) => rmSync(dir, { recursive: true, force: tru
 
 test("drafts are not in the build output", () => {
   for (const out of [dist, published, withoutNotes]) {
-    for (const file of files(out).filter((name) => /\.(html|xml|txt|css|js|json)$/.test(name))) {
-      const text = `${file}\n${read(out, file)}`;
+    // The server function too: a page rendered there would carry the content it reads.
+    const { compute } = deployment(out);
+    const code = files(compute).filter((name) => /\.(js|mjs|json|html)$/.test(name) && !name.startsWith("node_modules"));
+    assert.ok(code.length > 0, "no server code was checked");
+    const published = files(out).filter((name) => /\.(html|xml|txt|css|js|json)$/.test(name));
+    for (const [dir, file] of [...published.map((name) => [out, name]), ...code.map((name) => [compute, name])]) {
+      const text = `${file}\n${read(dir, file)}`;
       const drafts = out === withoutNotes ? [...DRAFT_TEXT, ...NOTE_TEXT] : DRAFT_TEXT;
       for (const draft of drafts) assert.ok(!text.includes(draft), `${file} contains draft text: ${draft}`);
     }
@@ -166,7 +201,7 @@ test("every internal link and asset resolves", () => {
 
 test("each page has its language, canonical, reciprocal hreflang and Open Graph", () => {
   for (const out of [dist, published, withoutNotes]) {
-    const indexed = pages(out).filter((page) => page !== "404.html");
+    const indexed = pages(out);
     assert.ok(indexed.length >= 4, `only ${indexed.length} pages`);
     const alternates = new Map();
     for (const page of indexed) {
@@ -196,7 +231,7 @@ test("the English hero is marked as English on the Spanish home", () => {
   assert.match(read(dist, "es/index.html"), /<h1[^>]*lang="en"/);
 });
 
-test("robots.txt, the empty feeds and the 404 page are published", () => {
+test("robots.txt and the empty feeds are published", () => {
   assert.match(read(dist, "robots.txt"), new RegExp(`Sitemap: ${SITE}/sitemap.xml`));
   for (const feed of ["rss.xml", "es/rss.xml"]) {
     const xml = read(withoutNotes, feed);
@@ -204,7 +239,6 @@ test("robots.txt, the empty feeds and the 404 page are published", () => {
     for (const element of ["title", "link", "description", "language"]) assert.ok(xml.includes(`<${element}>`), `${feed}: ${element}`);
     assert.doesNotMatch(xml, /<item>/);
   }
-  assert.match(read(dist, "404.html"), /noindex/);
 });
 
 test("a published note with an empty date fails the build", () => {
@@ -252,6 +286,55 @@ test("every page links a favicon in SVG, ICO and touch sizes", () => {
   assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
 });
 
+test("favicon.ico carries the logo at 16 and 32 px", () => {
+  const ico = readFileSync(join(dist, "favicon.ico"));
+  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => [ico[6 + i * 16], ico[7 + i * 16]]);
+  assert.deepEqual(sizes, [[16, 16], [32, 32]], "favicon.ico sizes");
+});
+
+/** The shapes of a drawing of the logo, without the background tile of the favicon. */
+const logoShapes = (svg) => [...svg.matchAll(/<(path|rect|circle)\b[^>]*>/g)]
+  .map((m) => [m[1], attributes(m[0])])
+  .filter(([, shape]) => shape.width !== "120");
+const ORBIT = { d: "M21 15 V60 A39 39 0 1 0 40.5 26.225", stroke: "#e7e7e3", "stroke-linecap": "round", fill: "none" };
+const NUCLEUS = { rx: "1.5", transform: "rotate(45 60 60)", stroke: "#f3a573", fill: "none" };
+const START = { cx: "21", cy: "15", fill: "#f3a573" };
+const LOGO = [
+  ["path", { ...ORBIT, "stroke-width": "7" }],
+  ["rect", { ...NUCLEUS, x: "45", y: "45", width: "30", height: "30", "stroke-width": "5" }],
+  ["circle", { ...START, r: "5" }],
+];
+/** The same drawing with heavier shapes, so that it reads at 16 px. Only the favicon uses it. */
+const OPTICAL_LOGO = [
+  ["path", { ...ORBIT, "stroke-width": "10" }],
+  ["rect", { ...NUCLEUS, x: "47", y: "47", width: "26", height: "26", "stroke-width": "8" }],
+  ["circle", { ...START, r: "8" }],
+];
+
+test("the favicon draws the optical variant of the logo", () => {
+  assert.deepEqual(logoShapes(read(dist, "favicon.svg")), OPTICAL_LOGO);
+});
+
+test("the header shows the logo beside the name, in one home link, in both languages", () => {
+  const withHeader = pages(published).filter((page) => page !== "404.html");
+  for (const page of ["index.html", "es/index.html"]) assert.ok(withHeader.includes(page), page);
+  for (const folder of ["work/", "es/trabajo/", "notes/", "es/notas/"]) assert.ok(withHeader.some((page) => page.startsWith(folder)), folder);
+  for (const page of withHeader) {
+    const header = read(published, page).match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? assert.fail(`${page}: no header`);
+    const home = page.startsWith("es/") ? "/es/" : "/";
+    const links = [...header.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]).filter((link) => /<svg\b/.test(link));
+    assert.equal(links.length, 1, `${page}: links with the logo`);
+    assert.equal(tags(links[0], "a")[0].href, home, page);
+    const [svg] = links[0].match(/<svg\b[\s\S]*?<\/svg>/);
+    assert.equal(links[0].replace(svg, "").replace(/<[^>]*>/g, "").trim(), "Lautaro Oliver", page);
+    // Decorative: the link is read once, and no id is repeated.
+    assert.equal(tags(svg, "svg")[0]["aria-hidden"], "true", page);
+    assert.doesNotMatch(svg, /<title|<desc|\sid=|aria-label/, page);
+    assert.equal(tags(svg, "svg")[0].viewBox, "0 0 120 120", page);
+    assert.deepEqual(logoShapes(svg), LOGO, page);
+  }
+});
+
 const HOMES = ["index.html", "es/index.html"];
 /** The mark of a key phrase, with nothing inside but its words. */
 const KEY = /<span class="key">([^<]+)<\/span>/g;
@@ -291,6 +374,17 @@ test("the last layer joins the profile, the portrait text and the contact links"
     assert.match(about, /href="mailto:lauti@lautioliver\.com"/, page);
     assert.match(about, /href="https:\/\/github\.com\/lautioliver"/, page);
     assert.match(about, /UCASAL/, page);
+  }
+});
+
+test("the Barrilete layer links the published skills after its own link, in both languages", () => {
+  for (const [page, main, text] of [
+    ["index.html", "https://barrilete.lautioliver.com", "Published skills on Skills Directory"],
+    ["es/index.html", "https://barrilete.lautioliver.com/es/", "Skills publicadas en Skills Directory"],
+  ]) {
+    const links = [...chapterOf(read(dist, page), "barrilete").matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
+    assert.deepEqual(links.map(([href]) => href), [main, "https://www.skillsdirectory.com/authors/lautioliver"], page);
+    assert.equal(links[1][1], text, page);
   }
 });
 
@@ -379,5 +473,109 @@ test("the scroll of each step fits its text, and Work stays about six screens do
     assert.equal(heights.at(-1), 100 + END_HOLD, page);
     const screens = heights.reduce((a, b) => a + b) / 100;
     assert.ok(screens <= 6.05, `${page}: Work is ${screens} screens down`);
+  }
+});
+
+const LOST = {
+  en: { title: "This page doesn't exist.", home: "/", back: "Back to home" },
+  es: { title: "Esta página no existe.", home: "/es/", back: "Volver al inicio" },
+};
+
+test("an unknown address answers 404 with the lost kite, in the language of the address", async () => {
+  const server = await serve(dist);
+  try {
+    for (const [path, lang] of [
+      ["/zz", "en"], ["/zz/", "en"], ["/a/b/c/d", "en"], ["/zz.png", "en"], ["/notes/zz", "en"], ["/work/zz/", "en"], ["/404", "en"],
+      ["/estudio", "en"], ["/es/zz", "es"], ["/es/zz/", "es"], ["/es/notas/zz/", "es"], ["/es/a/b/c", "es"],
+    ]) {
+      const response = await server.get(path);
+      assert.equal(response.status, 404, path);
+      assert.match(response.headers.get("content-type"), /^text\/html/, path);
+      assert.equal(response.headers.get("cache-control"), "no-store", path);
+      const html = (await response.text()).replaceAll("&#39;", "'");
+      const { title, home, back } = LOST[lang];
+      assert.equal(tags(html, "html")[0].lang, lang, path);
+      // The message, the kite and one link: no menu, no footer and no other text.
+      const body = html.slice(html.indexOf("<body")).replace(/<script[\s\S]*?<\/script>/g, "");
+      assert.equal(body.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), `${title} ${back}`, path);
+      assert.ok(body.includes(`<h1>${title}</h1>`), `${path}: heading`);
+      assert.deepEqual(tags(body, "a").map((link) => link.href), [home], path);
+      assert.match(html, /<meta name="robots" content="noindex">/, path);
+      assert.doesNotMatch(html, /rel="canonical"|rel="alternate" hreflang|property="og:/, path);
+      // Its links and files exist: the page is not in the folder that the other tests read.
+      for (const [, reference] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+        const url = new URL(reference, SITE);
+        if (url.origin === SITE) read(dist, fileFor(url.pathname));
+      }
+    }
+  } finally {
+    server.stop();
+  }
+});
+
+test("the 404 page never repeats the address it was asked for", async () => {
+  const server = await serve(dist);
+  try {
+    for (const path of ["/zzmark", "/es/zzmark/", "/%3Cscript%3Ezzmark%3C/script%3E", "/x?q=%22%3E%3Cimg%20src=zzmark%3E", "/es/%22onload=%22zzmark"]) {
+      const response = await server.get(path);
+      assert.equal(response.status, 404, path);
+      assert.doesNotMatch(await response.text(), /zzmark/, path);
+    }
+  } finally {
+    server.stop();
+  }
+});
+
+test("only the 404 page needs the server, and no address redirects", () => {
+  for (const out of [dist, published, withoutNotes]) {
+    const { routes } = deployment(out).manifest;
+    assert.deepEqual(routes.filter((route) => route.target.kind === "redirect").map((route) => route.source), []);
+    // The first route that matches an address is the one that answers.
+    const answer = (path) => routes.find((route) => new RegExp(route.source).test(path));
+    for (const file of pages(out).concat("rss.xml", "es/rss.xml", "sitemap.xml", "robots.txt", "og.png")) {
+      const path = `/${file.replace(/index\.html$/, "")}`;
+      for (const address of new Set([path, path.replace(/(.)\/$/, "$1")])) assert.equal(answer(address).target.kind, "static", address);
+    }
+    assert.equal(answer("/zz").fallback.kind, "compute");
+    assert.ok(!files(out).some((file) => /(^|\/)404(\.html|\/)/.test(file)), "a 404 page is published as a file, with status 200");
+  }
+  // Amplify publishes the folder the adapter writes.
+  assert.deepEqual(JSON.parse(readFileSync(join(ROOT, "amplify.jsonc"), "utf8")), { name: "lautioliver", deploy: { output_directory: ".amplify" } });
+});
+
+test("the 404 page is light: no Three.js, and its own files stay under 60 KB", async () => {
+  const server = await serve(dist);
+  try {
+    const html = await (await server.get("/zz")).text();
+    assert.ok(!html.includes("<canvas") && !/scene|three/i.test(html), "it mentions the 3D scene");
+    const home = read(dist, "index.html");
+    const own = [...html.matchAll(/\s(?:href|src)="(\/_astro\/[^"]+)"/g)].map((m) => m[1]).filter((path) => !home.includes(path));
+    assert.ok(own.some((path) => path.endsWith(".webp")) && own.some((path) => path.endsWith(".css")), `own files: ${own}`);
+    const bytes = html.length + own.reduce((sum, path) => sum + readFileSync(join(dist, path)).length, 0);
+    assert.ok(bytes < 60_000, `${bytes} bytes`);
+  } finally {
+    server.stop();
+  }
+});
+
+test("the image endpoint of the adapter is closed", async () => {
+  for (const out of [dist, published, withoutNotes]) {
+    const { manifest } = deployment(out);
+    // Amplify's optimizer answers before the server function, so asking the function is not enough.
+    assert.deepEqual(manifest.routes.filter((route) => route.target.kind === "imageOptimization").map((route) => route.source), []);
+    assert.equal(manifest.imageSettings, undefined);
+  }
+  const server = await serve(dist);
+  try {
+    // Amplify's optimizer reads `url`; Astro's own endpoint reads `href`.
+    for (const query of ["", "?url=/og.png&w=640&q=75", "?href=/og.png&w=640&f=webp", "?href=https://example.com/a.png&w=640&f=webp"]) {
+      for (const path of ["/_image", "/_image/"]) {
+        const response = await server.get(path + query);
+        assert.equal(response.status, 404, path + query);
+        assert.equal(await response.text(), "Not Found", path + query);
+      }
+    }
+  } finally {
+    server.stop();
   }
 });

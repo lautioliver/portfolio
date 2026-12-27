@@ -25,3 +25,7 @@ The repo had only a README. The site needs a home, case pages and notes in two l
 
 - Any host of static files can serve the build.
 - Anything that needs a server (a form, search on the server) needs a new decision.
+
+## Amendment 2026-12-27
+
+[ADR-003](ADR-003-amplify-adapter-for-the-404.md) adds one server function, only for the page of unknown addresses. Every other page is still built as static HTML, and there is still no database. The first consequence changes: any static host can serve the pages, but that one needs Amplify or another host with an adapter.

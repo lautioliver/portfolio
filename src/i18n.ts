@@ -6,6 +6,7 @@ export type Locale = (typeof locales)[number];
 export const SITE_NAME = "Lautaro Oliver";
 export const EMAIL = "lauti@lautioliver.com";
 export const GITHUB = "https://github.com/lautioliver";
+export const SKILLS = "https://www.skillsdirectory.com/authors/lautioliver";
 /** The hero is in English in both languages. */
 export const HERO = ["I build software.", "I rethink how it gets built."] as const;
 
@@ -25,6 +26,7 @@ export const ui = {
     navigation: "Main",
     skip: "Skip to content",
     languageName: "English",
+    lost: { title: "This page doesn't exist.", back: "Back to home" },
     intro: [
       "I'm Lautaro Oliver, a Computer Engineering student at UCASAL in Salta, Argentina.",
       "I'm interested in one specific problem: how to trust the work of coding agents. They now write a lot, and fast. The hard part is knowing what to review, which decisions not to delegate, and how to check that something works.",
@@ -60,6 +62,7 @@ export const ui = {
     navigation: "Principal",
     skip: "Saltar al contenido",
     languageName: "Español",
+    lost: { title: "Esta página no existe.", back: "Volver al inicio" },
     intro: [
       "Soy Lautaro Oliver, estudiante de Ingeniería Informática en la UCASAL, en Salta, Argentina.",
       "Me interesa un problema concreto: cómo confiar en el trabajo de los agentes de código. Hoy escriben mucho y rápido. Lo difícil es saber qué revisar, qué decisiones no delegar y cómo comprobar que algo funciona.",
