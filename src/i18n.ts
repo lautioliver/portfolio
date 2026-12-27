@@ -1,4 +1,5 @@
 // UI labels and the home copy. The Spanish copy is the owner's, verbatim; the English one is a translation.
+// License: the code here is MIT; the copy (hero, intro and Barrilete summary) is all rights reserved (see README.md).
 export const locales = ["en", "es"] as const;
 export type Locale = (typeof locales)[number];
 
