@@ -16,7 +16,7 @@ const notes = await publishedIn("notes", locale);
 const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
 ---
 
-<Base locale={locale} title={SITE_NAME} description={t.intro[0]} alternates={alternates} controlLoop={Boolean(paymentCase)} hasNotes={notes.length > 0}>
+<Base locale={locale} title={SITE_NAME} description={t.intro[0]} alternates={alternates} controlLoop={Boolean(paymentCase)}>
   {paymentCase ? (
     <ControlLoop locale={locale} caseSummary={paymentCase.entry.data.summary} casePath={paymentCase.path} />
   ) : (<>
@@ -57,5 +57,9 @@ const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
       </section>
     )
   }
+  <section class="section" id={t.engineeringId} aria-labelledby={`${t.engineeringId}-heading`}>
+    <h2 id={`${t.engineeringId}-heading`}>{t.engineering}</h2>
+    <p class="more"><a href={t.engineeringPath}>{t.allPieces}</a></p>
+  </section>
   </div>
 </Base>

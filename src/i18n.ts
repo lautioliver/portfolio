@@ -10,17 +10,32 @@ export const SKILLS = "https://www.skillsdirectory.com/authors/lautioliver";
 /** The hero is in English in both languages. */
 export const HERO = ["I build software.", "I rethink how it gets built."] as const;
 
+/** Topics of the notes. A new one is added here with its name in both languages, and the notes use its key. */
+export const topics = {
+  agents: { en: "Coding agents", es: "Agentes de código" },
+} as const satisfies Record<string, Record<Locale, string>>;
+export type Topic = keyof typeof topics;
+
 export const ui = {
   en: {
     home: "/",
     ogLocale: "en_US",
     workPath: "/work/",
     notesPath: "/notes/",
+    engineeringPath: "/engineering/",
     feed: "/rss.xml",
     work: "Work",
     workId: "work",
     notes: "Notes",
     notesId: "notes",
+    engineering: "Engineering",
+    engineeringId: "engineering",
+    allPieces: "All articles and cases",
+    articles: { id: "articles", title: "Technical articles", one: "Technical article" },
+    cases: { id: "cases", title: "Case studies", one: "Case study" },
+    readingTime: "min read",
+    contents: "Contents",
+    inShort: "In short",
     contact: "Contact",
     contactId: "contact",
     navigation: "Main",
@@ -52,11 +67,20 @@ export const ui = {
     ogLocale: "es_AR",
     workPath: "/es/trabajo/",
     notesPath: "/es/notas/",
+    engineeringPath: "/es/ingenieria/",
     feed: "/es/rss.xml",
     work: "Trabajo",
     workId: "trabajo",
     notes: "Notas",
     notesId: "notas",
+    engineering: "Ingeniería",
+    engineeringId: "ingenieria",
+    allPieces: "Todos los artículos y casos",
+    articles: { id: "articulos", title: "Artículos técnicos", one: "Artículo técnico" },
+    cases: { id: "casos", title: "Casos reales", one: "Caso real" },
+    readingTime: "min de lectura",
+    contents: "Contenido",
+    inShort: "En breve",
     contact: "Contacto",
     contactId: "contacto",
     navigation: "Principal",

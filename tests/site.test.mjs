@@ -117,8 +117,14 @@ function allNotesAsDrafts() {
   }));
 }
 
-const fixtureNote = (title) =>
-  `---\ntitle: "${title}"\nsummary: "Fixture summary."\nkey: "fixture"\ndate: 2026-01-15\n---\n\nFixture body.\n`;
+const fixtureNote = (title, { key = "fixture", date = "2026-01-15", body = "Fixture body." } = {}) =>
+  `---\ntitle: "${title}"\nsummary: "Fixture summary."\nkey: "${key}"\ndate: ${date}\ntopic: agents\n---\n\n${body}\n`;
+const fixtureCase = (title, body) => `---\ntitle: "${title}"\nsummary: "Fixture case summary."\nkey: "fixture-case"\n---\n\n${body}\n`;
+
+/** Enough notes to fill the section, one per day; the file names do not follow the dates. */
+const MANY = Array.from({ length: 18 }, (_, i) => ({ slug: `many-${(i * 7) % 18}`, title: `Many ${i}`, date: `2025-03-${String(i + 1).padStart(2, "0")}` }));
+const manyNotes = Object.fromEntries(MANY.flatMap(({ slug, title, date }) =>
+  ["en", "es"].map((lang) => [`src/content/notes/${lang}/${slug}.md`, fixtureNote(title, { key: slug, date })])));
 
 let dist;
 let published;
@@ -128,7 +134,11 @@ before(() => {
   dist = build();
   published = build({
     "src/content/notes/en/fixture-note.md": fixtureNote("Fixture note"),
-    "src/content/notes/es/nota-de-prueba.md": fixtureNote("Nota de prueba"),
+    "src/content/notes/es/nota-de-prueba.md": fixtureNote("Nota de prueba", { body: "palabra ".repeat(401) }),
+    "src/content/cases/en/fixture-case.md": fixtureCase("Fixture case", "## One\n\nText.\n\n## Two\n\nText."),
+    // 393 words, 5 in the titles (the dash is not one) and 3 in the summary: 401.
+    "src/content/cases/es/caso-de-prueba.md": fixtureCase("Caso de prueba", `## Qué pasó\n\n${"palabra ".repeat(393)}\n\n## Dos\n\n## Tres – 3`),
+    ...manyNotes,
   });
   withoutNotes = build(allNotesAsDrafts());
 });
@@ -150,7 +160,7 @@ test("drafts are not in the build output", () => {
   }
 });
 
-test("without published notes there is no Notes section or nav link", () => {
+test("without published notes there is no Notes section", () => {
   for (const file of ["index.html", "es/index.html"]) {
     const html = read(withoutNotes, file);
     assert.match(html, /id="(work|trabajo)"/);
@@ -170,7 +180,7 @@ test("a published note appears in the home, its page, the sitemap and the feed",
     [published, "es/index.html", "notas", "es/rss.xml", "es/notas/nota-de-prueba/", "Nota de prueba"],
   ]) {
     const html = read(out, home);
-    assert.ok(html.includes(`id="${section}"`) && html.includes(`#${section}"`), `${home} lacks the Notes section or link`);
+    assert.ok(html.includes(`id="${section}"`), `${home} lacks the Notes section`);
     assert.ok(html.includes(`href="/${path}"`), `${home} does not link the note`);
     assert.ok(read(out, `${path}index.html`).includes(title));
     assert.ok(read(out, "sitemap.xml").includes(`<loc>${SITE}/${path}</loc>`));
@@ -191,7 +201,7 @@ test("every internal link and asset resolves", () => {
         if (url.origin !== SITE) continue;
         const target = fileFor(url.pathname);
         const text = read(out, target);
-        if (url.hash) assert.ok(text.includes(`id="${url.hash.slice(1)}"`), `${page}: no ${url.hash} in ${target}`);
+        if (url.hash) assert.ok(text.includes(`id="${decodeURIComponent(url.hash.slice(1))}"`), `${page}: no ${url.hash} in ${target}`);
         checked += 1;
       }
     }
@@ -273,11 +283,12 @@ test("every page with Open Graph has a share image and a Twitter card", () => {
   }
 });
 
-test("every page links a favicon in SVG, ICO and touch sizes", () => {
+test("every page links a favicon with its version in SVG, ICO and touch sizes", () => {
   for (const page of pages(dist)) {
     const links = tags(read(dist, page), "link");
     for (const [rel, href] of [["icon", "/favicon.ico"], ["icon", "/favicon.svg"], ["apple-touch-icon", "/apple-touch-icon.png"]]) {
-      assert.ok(links.some((l) => l.rel === rel && l.href === href), `${page}: ${href}`);
+      // The version makes browsers that kept an older icon ask for this one.
+      assert.ok(links.some((l) => l.rel === rel && l.href === `${href}?v=2`), `${page}: ${href}`);
       assert.ok(existsSync(join(dist, href)), `${href} is missing from the build`);
     }
   }
@@ -578,4 +589,162 @@ test("the image endpoint of the adapter is closed", async () => {
   } finally {
     server.stop();
   }
+});
+
+const ENGINEERING = {
+  en: {
+    path: "/engineering/", title: "Engineering", all: "All articles and cases", nav: "Main",
+    intro: "Here I write about what I build, what I decide and what goes wrong.",
+    articles: ["articles", "Technical articles", "Technical article"], cases: ["cases", "Case studies", "Case study"],
+    note: "/notes/the-question-that-got-lost-when-we-switched-chats/", noteMeta: "December 26, 2026 · Coding agents · 2 min read",
+    case: "/work/the-valid-payment-the-system-could-refund/", caseMeta: "2 min read", inShort: "In short", contents: "Contents",
+    headings: ["Context", "Problem", "Why it happened", "Decision", "Result", "What I don't know", "What I learned"],
+  },
+  es: {
+    path: "/es/ingenieria/", title: "Ingeniería", all: "Todos los artículos y casos", nav: "Principal",
+    intro: "Acá escribo sobre lo que construyo, lo que decido y lo que sale mal.",
+    articles: ["articulos", "Artículos técnicos", "Artículo técnico"], cases: ["casos", "Casos reales", "Caso real"],
+    note: "/es/notas/la-pregunta-que-se-perdio-al-cambiar-de-chat/", noteMeta: "26 de diciembre de 2026 · Agentes de código · 2 min de lectura",
+    case: "/es/trabajo/el-pago-valido-que-el-sistema-podia-devolver/", caseMeta: "2 min de lectura", inShort: "En breve", contents: "Contenido",
+    headings: ["Contexto", "Problema", "Por qué pasaba", "Decisión", "Resultado", "Lo que no sé", "Qué aprendí"],
+  },
+};
+const textOf = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;|’/g, "'").replace(/\s+/g, " ").trim();
+/** An element of a page by its tag and one attribute, up to its first closing tag; empty if it is not there. */
+const element = (html, tag, attribute) => html.match(new RegExp(`<${tag}\\b[^>]*${attribute}[^>]*>[\\s\\S]*?</${tag}>`))?.[0] ?? "";
+/** The section page of a language; it fails here, and not when reading it, while the page does not exist. */
+function sectionPage(dir, lang) {
+  const file = fileFor(ENGINEERING[lang].path);
+  assert.ok(existsSync(join(dir, file)), `${file} is missing`);
+  return read(dir, file);
+}
+/** What a group of the section lists: address, title and data of each piece. */
+const listed = (html, id) => [...element(html, "section", `id="${id}"`).matchAll(/<article>([\s\S]*?)<\/article>/g)].map(([, item]) => ({
+  path: tags(item, "a")[0].href, title: textOf(element(item, "h3", "")), meta: textOf(element(item, "p", 'class="meta"')), text: textOf(item),
+}));
+
+test("the engineering section lists the articles and the cases that exist, in both languages", () => {
+  for (const [lang, t] of Object.entries(ENGINEERING)) {
+    const html = sectionPage(dist, lang);
+    assert.equal(textOf(element(html, "h1", "")), t.title);
+    assert.ok(textOf(html).includes(t.intro), `${lang}: intro`);
+    assert.deepEqual([...html.matchAll(/<h2\b[\s\S]*?<\/h2>/g)].map((m) => textOf(m[0])), [t.articles[1], t.cases[1]], lang);
+    const [article, ...moreArticles] = listed(html, t.articles[0]);
+    assert.deepEqual([article.path, article.meta, moreArticles.length], [t.note, t.noteMeta, 0], lang);
+    const [study, ...moreCases] = listed(html, t.cases[0]);
+    assert.deepEqual([study.path, study.meta, moreCases.length], [t.case, t.caseMeta, 0], lang);
+    for (const item of [article, study]) assert.ok(item.text.length > item.title.length + item.meta.length + 40, `${item.path}: summary`);
+  }
+});
+
+test("the engineering section puts the newest article first when there are many", () => {
+  for (const [lang, t] of Object.entries(ENGINEERING)) {
+    const html = sectionPage(published, lang);
+    const titles = listed(html, t.articles[0]).map((item) => item.title);
+    assert.equal(titles.length, 20, lang);
+    assert.deepEqual(titles.slice(2), MANY.map((note) => note.title).reverse(), lang);
+    assert.equal(listed(html, t.cases[0]).length, 2, lang);
+  }
+});
+
+test("a kind with nothing published leaves no trace in the engineering section", () => {
+  for (const [lang, t] of Object.entries(ENGINEERING)) {
+    const html = sectionPage(withoutNotes, lang);
+    assert.deepEqual([...html.matchAll(/<section\b[^>]*id="([^"]+)"/g)].map((m) => m[1]), [t.cases[0]], lang);
+    assert.ok(!textOf(html).includes(t.articles[1]), lang);
+  }
+});
+
+test("the menu of every page and the content of the home link the engineering section", () => {
+  for (const page of pages(dist)) {
+    const t = ENGINEERING[page.startsWith("es/") ? "es" : "en"];
+    const html = read(dist, page);
+    const links = tags(element(html, "nav", `aria-label="${t.nav}"`), "a").filter((link) => link.href === t.path);
+    assert.equal(links.length, 1, `${page}: menu`);
+    assert.equal(links[0]["aria-current"], `/${page}` === `${t.path}index.html` ? "page" : undefined, page);
+    if (HOMES.includes(page)) assert.ok(element(html, "main", "").includes(`<a href="${t.path}">${t.all}</a>`), `${page}: content`);
+  }
+});
+
+test("the menu has the same four links on every page, with or without notes", () => {
+  const menus = {
+    en: [["/#work", "Work"], ["/engineering/", "Engineering"], ["#contact", "Contact"], "Español"],
+    es: [["/es/#trabajo", "Trabajo"], ["/es/ingenieria/", "Ingeniería"], ["#contacto", "Contacto"], "English"],
+  };
+  for (const out of [dist, published, withoutNotes]) {
+    for (const page of pages(out)) {
+      const lang = page.startsWith("es/") ? "es" : "en";
+      const html = read(out, page);
+      const menu = element(html, "nav", `aria-label="${ENGINEERING[lang].nav}"`);
+      const links = [...menu.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]);
+      // The last one goes to the same page in the other language.
+      const [language] = links.splice(-1);
+      const translation = tags(html, "link").find((link) => link.hreflang === (lang === "es" ? "en" : "es"));
+      assert.equal(`${SITE}${language?.[0]}`, translation.href, page);
+      assert.deepEqual([...links, language?.[1]], menus[lang], page);
+    }
+  }
+});
+
+test("each article and case says its kind and its data, and links back to the section", () => {
+  for (const t of Object.values(ENGINEERING)) {
+    for (const [path, meta] of [[t.note, `${t.articles[2]} · ${t.noteMeta}`], [t.case, `${t.cases[2]} · ${t.caseMeta}`]]) {
+      const main = element(read(dist, fileFor(path)), "main", "");
+      const back = element(main, "a", 'class="back"');
+      assert.ok(back, `${path}: back link`);
+      assert.deepEqual([tags(back, "a")[0].href, textOf(back)], [t.path, `← ${t.title}`], path);
+      assert.equal(textOf(element(main, "p", 'class="meta"')), meta, path);
+    }
+  }
+});
+
+test("the reading time counts the words of the text, and the summary of a case", () => {
+  for (const [path, minutes] of [
+    ["/notes/fixture-note/", "1 min read"], ["/work/fixture-case/", "1 min read"],
+    ["/es/notas/nota-de-prueba/", "3 min de lectura"], ["/es/trabajo/caso-de-prueba/", "3 min de lectura"],
+  ]) assert.ok(textOf(element(read(published, fileFor(path)), "p", 'class="meta"')).endsWith(` ${minutes}`), path);
+});
+
+test("a case has a table of contents that follows its headings, and a page with few headings has none", () => {
+  for (const t of Object.values(ENGINEERING)) {
+    const html = read(dist, fileFor(t.case));
+    const main = element(html, "main", "");
+    const headings = [...main.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => [`#${m[1]}`, textOf(m[2])]);
+    assert.deepEqual(headings.map(([, text]) => text), t.headings, t.case);
+    const contents = element(main, "nav", 'class="toc"');
+    assert.ok(textOf(contents).startsWith(t.contents), t.case);
+    assert.deepEqual([...contents.matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]), headings, t.case);
+    assert.ok(!read(dist, fileFor(t.note)).includes('class="toc"'), t.note);
+  }
+  assert.ok(!read(published, "work/fixture-case/index.html").includes('class="toc"'), "two headings");
+});
+
+test("the card of a case shows its summary, which the page says only once", () => {
+  for (const t of Object.values(ENGINEERING)) {
+    const html = read(dist, fileFor(t.case));
+    const summary = tags(html, "meta").find((meta) => meta.name === "description").content.replaceAll("&#39;", "'");
+    const main = textOf(element(html, "main", ""));
+    assert.equal(textOf(element(html, "aside", 'class="card"')), `${t.inShort} ${summary}`, t.case);
+    assert.equal(main.split(summary).length - 1, 1, t.case);
+    assert.ok(!read(dist, fileFor(t.note)).includes('class="card"'), t.note);
+  }
+});
+
+test("a published note without a topic, or with one that has no name, fails the build", () => {
+  // CI colours the output: there are codes between the name of the field and its message.
+  for (const [topic, message] of [["", /A published note needs a topic/], ["topic: nothing\n", /topic\S*: Invalid /]]) {
+    const note = fixtureNote("Wrong note").replace("topic: agents\n", topic);
+    let output = "";
+    try {
+      build({ "src/content/notes/en/fixture-wrong.md": note });
+    } catch (error) {
+      output = `${error.stdout}${error.stderr}`;
+    }
+    assert.match(output, message);
+  }
+});
+
+test("only the home and the 404 page have scripts", () => {
+  assert.ok(pages(published).length > 40);
+  for (const page of pages(published).filter((file) => !HOMES.includes(file))) assert.doesNotMatch(read(published, page), /<script/, page);
 });

@@ -1,4 +1,6 @@
 ---
+// This layout does not read the content collections: the 404 page uses it on the server, and reading them
+// there would ship every note, drafts included (ADR-003).
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
 import "../styles/global.css";
@@ -13,21 +15,20 @@ interface Props {
   alternates?: Alternates;
   type?: "website" | "article";
   controlLoop?: boolean;
-  /** Whether the nav links the notes. The page says it, so that this layout does not read the content:
-      the 404 runs on the server, and reading it there would ship every note, drafts included. */
-  hasNotes: boolean;
   /** Only the content: no menu and no footer. */
   bare?: boolean;
   bodyClass?: string;
 }
 
-const { locale, title, description, alternates, type = "website", controlLoop = false, hasNotes, bare = false, bodyClass } = Astro.props;
+const { locale, title, description, alternates, type = "website", controlLoop = false, bare = false, bodyClass } = Astro.props;
 const t = ui[locale];
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const path = alternates?.[locale];
 const others = locales.filter((other) => other !== locale);
 // public/og.png shows the logo, the name and the hero, in English on every page.
 const image = absolute("/og.png");
+// Browsers keep an icon for a long time: whoever changes one bumps this, so that returning visitors get it.
+const icons = "?v=2";
 const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
 ---
 
@@ -65,9 +66,9 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
       )
     }
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href={t.feed} />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href={`/favicon.ico${icons}`} sizes="32x32" />
+    <link rel="icon" href={`/favicon.svg${icons}`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`/apple-touch-icon.png${icons}`} />
   </head>
   <body class:list={[controlLoop && "control-loop-home", bodyClass]}>
     {!bare && (<>
@@ -84,7 +85,7 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
       </a>
       <nav aria-label={t.navigation}>
         <a href={`${t.home}#${t.workId}`}>{t.work}</a>
-        {hasNotes && <a href={`${t.home}#${t.notesId}`}>{t.notes}</a>}
+        <a href={t.engineeringPath} aria-current={path === t.engineeringPath ? "page" : undefined}>{t.engineering}</a>
         <a href={`#${t.contactId}`}>{t.contact}</a>
         {
           others.map((other) => (

@@ -3,6 +3,7 @@ title: "The question that got lost when we switched chats"
 summary: "We swapped an agent's chat for a clean one. All the work moved over, except a question nobody was going to answer."
 key: "lost-question"
 date: 2026-12-26
+topic: agents
 ---
 
 An agent's context fills up. When it does, the simplest thing is to start a clean chat. The problem is what stays in the old one.

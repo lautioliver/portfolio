@@ -1,0 +1,25 @@
+---
+// The data of a piece in one line: kind (where the page does not say it), date, topic and reading time.
+import { topics, ui } from "../i18n";
+import { readingMinutes, type Piece } from "../lib/content";
+
+interface Props {
+  piece: Piece;
+  kind?: boolean;
+}
+
+const { piece, kind = false } = Astro.props;
+const { entry, locale } = piece;
+const t = ui[locale];
+const date = "date" in entry.data ? entry.data.date : undefined;
+// One unit: it does not break between the number and its words.
+const reading = `${readingMinutes(piece)} ${t.readingTime}`.replaceAll(" ", "\u00a0");
+const topic = "topic" in entry.data ? entry.data.topic : undefined;
+---
+
+<p class="meta">
+  {kind && <>{entry.collection === "cases" ? t.cases.one : t.articles.one} · </>}
+  {date && <><time datetime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" })}</time> · </>}
+  {topic && <>{topics[topic][locale]} · </>}
+  {reading}
+</p>
