@@ -399,7 +399,7 @@ test("the Barrilete layer links the published skills after its own link, in both
   }
 });
 
-test("the home shows the case summary once and still links the case from Work", () => {
+test("the home tells the payment case in its layer, and Work shows the summary of every case", () => {
   for (const [page, section, path, sentences] of [
     ["index.html", "work", "/work/the-valid-payment-the-system-could-refund/", [
       "In a payments system, two notices about the same payment could end in a wrong refund.",
@@ -413,13 +413,13 @@ test("the home shows the case summary once and still links the case from Work", 
     ]],
   ]) {
     const html = read(dist, page).replaceAll("&#39;", "'").replace(KEY, "$1");
-    const body = html.slice(html.indexOf("<body"));
-    for (const sentence of sentences) {
-      assert.equal(body.split(sentence).length - 1, 1, `${page}: ${sentence}`);
-      assert.ok(chapterOf(html, "case").includes(sentence), `${page}: the case layer lacks: ${sentence}`);
-    }
+    for (const sentence of sentences) assert.ok(chapterOf(html, "case").includes(sentence), `${page}: the case layer lacks: ${sentence}`);
     const work = html.match(new RegExp(`<section[^>]*id="${section}"[\\s\\S]*?</section>`))[0];
-    assert.match(work, new RegExp(`<h3><a href="${path}">`), page);
+    const items = [...work.matchAll(/<article>([\s\S]*?)<\/article>/g)].map((m) => m[1]);
+    const summaryOf = (item) => item.match(/<p>([^<]+)<\/p>/)?.[1];
+    assert.equal(summaryOf(items.find((item) => item.includes(`<h3><a href="${path}">`))), sentences.join(" "), page);
+    assert.equal(items.length, 3, page);
+    for (const item of items) assert.ok(summaryOf(item), `${page}: no summary: ${item}`);
   }
 });
 
