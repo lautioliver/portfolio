@@ -160,7 +160,7 @@ test("drafts are not in the build output", () => {
   }
 });
 
-test("without published notes there is no Notes section or nav link", () => {
+test("without published notes there is no Notes section", () => {
   for (const file of ["index.html", "es/index.html"]) {
     const html = read(withoutNotes, file);
     assert.match(html, /id="(work|trabajo)"/);
@@ -180,7 +180,7 @@ test("a published note appears in the home, its page, the sitemap and the feed",
     [published, "es/index.html", "notas", "es/rss.xml", "es/notas/nota-de-prueba/", "Nota de prueba"],
   ]) {
     const html = read(out, home);
-    assert.ok(html.includes(`id="${section}"`) && html.includes(`#${section}"`), `${home} lacks the Notes section or link`);
+    assert.ok(html.includes(`id="${section}"`), `${home} lacks the Notes section`);
     assert.ok(html.includes(`href="/${path}"`), `${home} does not link the note`);
     assert.ok(read(out, `${path}index.html`).includes(title));
     assert.ok(read(out, "sitemap.xml").includes(`<loc>${SITE}/${path}</loc>`));
@@ -663,6 +663,26 @@ test("the menu of every page and the content of the home link the engineering se
     assert.equal(links.length, 1, `${page}: menu`);
     assert.equal(links[0]["aria-current"], `/${page}` === `${t.path}index.html` ? "page" : undefined, page);
     if (HOMES.includes(page)) assert.ok(element(html, "main", "").includes(`<a href="${t.path}">${t.all}</a>`), `${page}: content`);
+  }
+});
+
+test("the menu has the same four links on every page, with or without notes", () => {
+  const menus = {
+    en: [["/#work", "Work"], ["/engineering/", "Engineering"], ["#contact", "Contact"], "Español"],
+    es: [["/es/#trabajo", "Trabajo"], ["/es/ingenieria/", "Ingeniería"], ["#contacto", "Contacto"], "English"],
+  };
+  for (const out of [dist, published, withoutNotes]) {
+    for (const page of pages(out)) {
+      const lang = page.startsWith("es/") ? "es" : "en";
+      const html = read(out, page);
+      const menu = element(html, "nav", `aria-label="${ENGINEERING[lang].nav}"`);
+      const links = [...menu.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]);
+      // The last one goes to the same page in the other language.
+      const [language] = links.splice(-1);
+      const translation = tags(html, "link").find((link) => link.hreflang === (lang === "es" ? "en" : "es"));
+      assert.equal(`${SITE}${language?.[0]}`, translation.href, page);
+      assert.deepEqual([...links, language?.[1]], menus[lang], page);
+    }
   }
 });
 
