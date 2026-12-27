@@ -237,10 +237,6 @@ test("each page has its language, canonical, reciprocal hreflang and Open Graph"
   }
 });
 
-test("the English hero is marked as English on the Spanish home", () => {
-  assert.match(read(dist, "es/index.html"), /<h1[^>]*lang="en"/);
-});
-
 test("robots.txt and the empty feeds are published", () => {
   assert.match(read(dist, "robots.txt"), new RegExp(`Sitemap: ${SITE}/sitemap.xml`));
   for (const feed of ["rss.xml", "es/rss.xml"]) {
@@ -347,79 +343,122 @@ test("the header shows the logo beside the name, in one home link, in both langu
 });
 
 const HOMES = ["index.html", "es/index.html"];
-/** The mark of a key phrase, with nothing inside but its words. */
-const KEY = /<span class="key">([^<]+)<\/span>/g;
-const chapterOf = (html, id) => html.match(new RegExp(`<article id="cl-${id}"[\\s\\S]*?</article>`))?.[0] ?? assert.fail(`no chapter ${id}`);
 
-test("both home pages expose five Control Loop layers, a portrait and motion controls", () => {
-  for (const page of HOMES) {
-    const html = read(dist, page);
-    assert.match(html, /data-control-loop(?:\s|=|>)/, page);
-    assert.deepEqual([...html.matchAll(/data-chapter="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2, 3, 4], page);
-    assert.deepEqual([...html.matchAll(/data-go="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2, 3, 4], page);
-    // The case is one layer with three scroll steps: risk, review and decision.
-    assert.deepEqual([...html.matchAll(/class="scroll-stop[^>]*data-layer="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2, 2, 2, 3, 4], page);
-    assert.deepEqual([...chapterOf(html, "case").matchAll(/data-phase="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2], page);
-    assert.match(html, /id="pause"/, page);
-    assert.match(html, /src="\/control-loop\/lauti-portrait\.webp"/, page);
-    assert.match(html, /data-work="0"/, page);
-    // All chapters must remain readable without JavaScript; only the runtime can hide them.
-    assert.doesNotMatch(html, /<(?:article|section)[^>]*data-(?:chapter|phase)[^>]*(?:\sinert|aria-hidden="true")/, page);
-  }
-  for (const page of pages(dist).filter((p) => !HOMES.includes(p))) {
-    assert.doesNotMatch(read(dist, page), /data-control-loop(?:\s|=|>)/, page);
+/** What the owner approved for the home, word for word. */
+const HOME = {
+  en: {
+    page: "index.html", work: "work", engineering: "engineering", notes: "notes", contact: "contact",
+    intro: [
+      "I'm Lautaro Oliver, a Computer Engineering student at UCASAL in Salta, Argentina.",
+      "I'm interested in one specific problem: how to trust the work of coding agents. They now write a lot, and fast. The hard part is knowing what to review, which decisions not to delegate, and how to check that something works.",
+      "I work on that with Barrilete, an open set of rules and tools to take an idea from plan to code without losing control. I also put it to the test in real products: at Abra Tickets and Poncho I build features, make architecture decisions and define how we work with agents.",
+      "Here I write about what I build, what I decide and what goes wrong.",
+    ],
+    key: "how to trust the work of coding agents",
+    portrait: "Professional portrait of Lautaro Oliver",
+    links: [["https://barrilete.lautioliver.com", "Visit Barrilete"], ["https://www.skillsdirectory.com/authors/lautioliver", "Published skills"]],
+    steps: ["Plan", "Code", "Review"],
+    cases: [
+      ["Case study · Security", "External code A person's yes", "A tool that reviews changes ran their tests without checking who had written them. We found it while investigating an alert that pointed at something else. I decided that a stranger's code does not run without a person's yes, and there are tests that hold that rule."],
+      ["Case study · Business rules", "Notice A Notice B One payment", "In a payments system, two notices about the same payment could end in a wrong refund. An agent's review found it before the merge. I decided the new rule, and a test covers the case."],
+    ],
+  },
+  es: {
+    page: "es/index.html", work: "trabajo", engineering: "ingenieria", notes: "notas", contact: "contacto",
+    intro: [
+      "Soy Lautaro Oliver, estudiante de Ingeniería Informática en la UCASAL, en Salta, Argentina.",
+      "Me interesa un problema concreto: cómo confiar en el trabajo de los agentes de código. Hoy escriben mucho y rápido. Lo difícil es saber qué revisar, qué decisiones no delegar y cómo comprobar que algo funciona.",
+      "Trabajo en eso con Barrilete, un conjunto abierto de reglas y herramientas para llevar una idea del plan al código sin perder el control. También lo pongo a prueba en productos: en Abra Tickets y en Poncho desarrollo funcionalidades, tomo decisiones de arquitectura y defino cómo trabajamos con agentes.",
+      "Acá escribo sobre lo que construyo, lo que decido y lo que sale mal.",
+    ],
+    key: "cómo confiar en el trabajo de los agentes de código",
+    portrait: "Retrato profesional de Lautaro Oliver",
+    links: [["https://barrilete.lautioliver.com/es/", "Visitar Barrilete"], ["https://www.skillsdirectory.com/authors/lautioliver", "Skills publicadas"]],
+    steps: ["Plan", "Código", "Revisión"],
+    cases: [
+      ["Caso real · Seguridad", "Código externo Sí de una persona", "Una herramienta que revisa cambios corría sus tests sin mirar quién los había escrito. Lo encontramos investigando una alarma que apuntaba a otra cosa. Decidí que el código de un desconocido no corre sin el sí de una persona, y hay tests que sostienen esa regla."],
+      ["Caso real · Reglas de negocio", "Aviso A Aviso B Un pago", "En un sistema de pagos, dos avisos de un mismo pago podían terminar en una devolución equivocada. Lo encontró la revisión de un agente antes del merge. Yo decidí la regla nueva, y un test cubre el caso."],
+    ],
+  },
+};
+/** Each case of the home: kind and area, title, diagram and summary. */
+const homeCases = (html, id) => [...element(html, "section", `id="${id}"`).matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)].map(([, item]) => ({
+  path: tags(item, "a")[0].href, kind: textOf(element(item, "p", 'class="kind"')), diagram: item.includes('class="diagram') ? textOf(element(item, "div", 'class="diagram')) : undefined,
+  summary: textOf(element(item, "p", 'class="summary"')),
+}));
+
+test("the home opens with the name as its heading, the claim marked as English and the portrait", () => {
+  for (const [lang, t] of Object.entries(HOME)) {
+    const html = read(dist, t.page);
+    assert.deepEqual([...html.matchAll(/<h1\b[\s\S]*?<\/h1>/g)].map((m) => textOf(m[0])), ["Lautaro Oliver"], lang);
+    assert.equal(textOf(element(html, "p", 'lang="en"')), "I build software. I rethink how it gets built.", lang);
+    const portrait = tags(html, "img").find((image) => image.src === "/control-loop/lauti-portrait.webp");
+    assert.equal(portrait?.alt, t.portrait, lang);
   }
 });
 
-test("the layer menu is the only progress control", () => {
-  for (const page of HOMES) {
-    const html = read(dist, page);
-    assert.equal([...html.matchAll(/class="journey-nav"/g)].length, 1, page);
-    assert.doesNotMatch(html, /id="(?:prev|next|depth-number|depth-meter|layer-name|progress)"/, page);
+test("the home says each approved paragraph once, word for word, and marks one key phrase", () => {
+  for (const [lang, t] of Object.entries(HOME)) {
+    const main = element(read(dist, t.page), "main", "");
+    // Only tags go away, with no space in their place: a mark may not split or change the text.
+    const paragraphs = [...main.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(/<\/?mark>/g, "").replaceAll("&#39;", "'").trim());
+    for (const text of t.intro) assert.equal(paragraphs.filter((paragraph) => paragraph === text).length, 1, `${lang}: ${text}`);
+    assert.deepEqual([...main.matchAll(/<mark>([\s\S]*?)<\/mark>/g)].map((m) => m[1]), [t.key], lang);
   }
 });
 
-test("the last layer joins the profile, the portrait text and the contact links", () => {
-  for (const page of HOMES) {
-    const about = chapterOf(read(dist, page), "about");
-    assert.match(about, /href="mailto:lauti@lautioliver\.com"/, page);
-    assert.match(about, /href="https:\/\/github\.com\/lautioliver"/, page);
-    assert.match(about, /UCASAL/, page);
+test("the work section shows Barrilete with its links, and highlights the review step", () => {
+  for (const [lang, t] of Object.entries(HOME)) {
+    const work = element(read(dist, t.page), "section", `id="${t.work}"`);
+    assert.equal(textOf(element(work, "h2", "")), "Barrilete", lang);
+    assert.deepEqual([...work.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]), t.links, lang);
+    assert.deepEqual([...work.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1])), t.steps, lang);
+    assert.deepEqual([...work.matchAll(/<li class="on">([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1])), [t.steps[2]], lang);
   }
 });
 
-test("the Barrilete layer links the published skills after its own link, in both languages", () => {
-  for (const [page, main, text] of [
-    ["index.html", "https://barrilete.lautioliver.com", "Published skills on Skills Directory"],
-    ["es/index.html", "https://barrilete.lautioliver.com/es/", "Skills publicadas en Skills Directory"],
-  ]) {
-    const links = [...chapterOf(read(dist, page), "barrilete").matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
-    assert.deepEqual(links.map(([href]) => href), [main, "https://www.skillsdirectory.com/authors/lautioliver"], page);
-    assert.equal(links[1][1], text, page);
+test("the home shows the kind, area, diagram and summary of every case, and a case without a diagram still reads whole", () => {
+  for (const [lang, t] of Object.entries(HOME)) {
+    const known = t.cases.map(([kind, diagram, summary]) => ({ kind, diagram, summary }));
+    const shown = (out) => homeCases(read(out, t.page), t.engineering).map(({ path, ...rest }) => rest);
+    assert.deepEqual(shown(dist), known, lang);
+    assert.deepEqual(shown(published), [{ kind: ENGINEERING[lang].cases[2], diagram: undefined, summary: "Fixture case summary." }, ...known], lang);
   }
 });
 
-test("the home tells the payment case in its layer, and Work shows the summary of every case", () => {
-  for (const [page, section, path, sentences] of [
-    ["index.html", "work", "/work/the-valid-payment-the-system-could-refund/", [
-      "In a payments system, two notices about the same payment could end in a wrong refund.",
-      "An agent's review found it before the merge.",
-      "I decided the new rule, and a test covers the case.",
-    ]],
-    ["es/index.html", "trabajo", "/es/trabajo/el-pago-valido-que-el-sistema-podia-devolver/", [
-      "En un sistema de pagos, dos avisos de un mismo pago podían terminar en una devolución equivocada.",
-      "Lo encontró la revisión de un agente antes del merge.",
-      "Yo decidí la regla nueva, y un test cubre el caso.",
-    ]],
-  ]) {
-    const html = read(dist, page).replaceAll("&#39;", "'").replace(KEY, "$1");
-    for (const sentence of sentences) assert.ok(chapterOf(html, "case").includes(sentence), `${page}: the case layer lacks: ${sentence}`);
-    const work = html.match(new RegExp(`<section[^>]*id="${section}"[\\s\\S]*?</section>`))[0];
-    const items = [...work.matchAll(/<article>([\s\S]*?)<\/article>/g)].map((m) => m[1]);
-    const summaryOf = (item) => item.match(/<p>([^<]+)<\/p>/)?.[1];
-    assert.equal(summaryOf(items.find((item) => item.includes(`<h3><a href="${path}">`))), sentences.join(" "), page);
-    assert.equal(items.length, 3, page);
-    for (const item of items) assert.ok(summaryOf(item), `${page}: no summary: ${item}`);
+test("the anchors of the home stay, with and without notes", () => {
+  for (const out of [dist, published, withoutNotes]) {
+    for (const t of Object.values(HOME)) {
+      const html = read(out, t.page);
+      for (const id of [t.work, t.engineering, t.contact, ...(out === withoutNotes ? [] : [t.notes])]) {
+        assert.equal(html.split(`id="${id}"`).length - 1, 1, `${t.page}: #${id}`);
+      }
+    }
+  }
+});
+
+test("the home names its notes as the engineering section does", () => {
+  for (const [lang, t] of Object.entries(HOME)) {
+    const notes = element(read(dist, t.page), "section", `id="${t.notes}"`);
+    assert.equal(textOf(element(notes, "h2", "")), ENGINEERING[lang].articles[1], lang);
+    assert.equal(textOf(element(notes, "p", 'class="meta"')), ENGINEERING[lang].noteMeta, lang);
+  }
+});
+
+/** The contrast of two #rrggbb colours, as WCAG defines it. */
+function contrast(...colours) {
+  const [light, dark] = colours.map((colour) => {
+    const [r, g, b] = colour.match(/[\da-f]{2}/gi).map((part) => parseInt(part, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }).sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+test("the text colours have AA contrast on the page, on the panels and on both ends of the copper block", () => {
+  const css = readFileSync(join(ROOT, "src/styles/global.css"), "utf8");
+  const colour = (name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6});`))?.[1] ?? assert.fail(`no --${name}`);
+  for (const [text, grounds] of [["ink", ["bg", "panel"]], ["soft", ["bg", "panel"]], ["accent", ["bg", "panel"]], ["on-copper", ["copper-light", "accent", "copper-deep"]]]) {
+    for (const ground of grounds) assert.ok(contrast(colour(text), colour(ground)) >= 4.5, `--${text} on --${ground}: ${contrast(colour(text), colour(ground))}`);
   }
 });
 
@@ -435,56 +474,16 @@ test("the site has one accent colour and no system monospace", () => {
   assert.match(read(dist, "favicon.svg"), /#f3a573/);
 });
 
-test("the home loads Three.js on demand, not with the page", () => {
-  for (const page of HOMES) {
-    const scripts = [...read(dist, page).matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1].slice(1));
-    assert.ok(scripts.length > 0, page);
-    for (const script of scripts) {
-      const text = read(dist, script);
-      assert.ok(text.length < 20_000, `${script}: ${text.length} bytes load with the page`);
-      assert.match(text, /import\(/, `${script} does not load the scene`);
-    }
+test("no published page runs JavaScript, and the 3D home left nothing behind", () => {
+  assert.ok(pages(published).length > 40);
+  for (const page of pages(published)) {
+    // The site name block of the home at / is data, not a program.
+    for (const [script] of read(published, page).matchAll(/<script\b[^>]*>/g)) assert.equal(attributes(script).type, "application/ld+json", page);
+    assert.doesNotMatch(read(published, page), /\son[a-z]+="|rel="modulepreload"|<canvas|id="pause"/, page);
   }
-});
-
-test("each explained layer marks its key phrase inside the approved text, in one piece", () => {
-  const texts = readFileSync(join(ROOT, "src/i18n.ts"), "utf8");
-  for (const [page, approach, risk, review, decision, barrilete, about] of [
-    ["index.html", "how to trust the work of coding agents", "a wrong refund", "before the merge", "I decided the new rule",
-      "take an idea from plan to code without losing control", "what goes wrong"],
-    ["es/index.html", "cómo confiar en el trabajo de los agentes de código", "una devolución equivocada", "antes del merge", "Yo decidí la regla nueva",
-      "llevar una idea del plan al código sin perder el control", "lo que sale mal"],
-  ]) {
-    const html = read(dist, page).replaceAll("&#39;", "'");
-    const keys = (id) => [...chapterOf(html, id).matchAll(KEY)].map((m) => m[1]);
-    assert.deepEqual(keys("approach"), [approach], page);
-    assert.deepEqual(keys("case"), [risk, review, decision], page);
-    assert.deepEqual(keys("barrilete"), [barrilete], page);
-    assert.deepEqual(keys("about"), [about], page);
-    // The paragraphs hold no other markup: they are read, selected and copied as normal text.
-    for (const id of ["approach", "barrilete", "about"]) {
-      const paragraphs = [...chapterOf(html, id).matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(KEY, "$1"));
-      assert.ok(paragraphs.length > 0, id);
-      for (const text of paragraphs) assert.ok(!text.includes("<") && texts.includes(`"${text}"`), `${page}: changed text: ${text}`);
-    }
-  }
-});
-
-test("the scroll of each step fits its text, and Work stays about six screens down", async () => {
-  const { END_HOLD, scrollFor } = await import("../src/experience/reading.js");
-  for (const page of HOMES) {
-    const html = read(dist, page);
-    const stops = tags(html, "div").filter((tag) => tag.class === "scroll-stop");
-    const words = (part) => [...part.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(KEY, "$1")).join(" ").match(/\S+/g).length;
-    const phases = chapterOf(html, "case").split("data-phase=").slice(1);
-    const expected = [0, words(chapterOf(html, "approach")), ...phases.map(words), words(chapterOf(html, "barrilete")), words(chapterOf(html, "about"))];
-    assert.deepEqual(stops.map((stop) => Number(stop["data-words"])), expected, page);
-    const heights = stops.map((stop) => Number(stop.style.match(/--scroll:\s*([\d.]+)/)[1]));
-    heights.slice(0, -1).forEach((height, i) => assert.ok(Math.abs(height - scrollFor(expected[i + 1])) < 0.01, `${page}: step ${i}`));
-    assert.equal(heights.at(-1), 100 + END_HOLD, page);
-    const screens = heights.reduce((a, b) => a + b) / 100;
-    assert.ok(screens <= 6.05, `${page}: Work is ${screens} screens down`);
-  }
+  assert.ok(!existsSync(join(dist, "control-loop/three-license.txt")), "the license of Three.js is still published");
+  assert.equal(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies.three, undefined);
+  for (const file of files(dist).filter((name) => name.endsWith(".js"))) assert.ok(read(dist, file).length < 5_000, `${file} is too big for the string of the 404 page`);
 });
 
 const LOST = {
@@ -554,13 +553,12 @@ test("only the 404 page needs the server, and no address redirects", () => {
   assert.deepEqual(JSON.parse(readFileSync(join(ROOT, "amplify.jsonc"), "utf8")), { name: "lautioliver", deploy: { output_directory: ".amplify" } });
 });
 
-test("the 404 page is light: no Three.js, and its own files stay under 60 KB", async () => {
+test("the 404 page is light: no Three.js, and all its files but the fonts stay under 60 KB", async () => {
   const server = await serve(dist);
   try {
     const html = await (await server.get("/zz")).text();
     assert.ok(!html.includes("<canvas") && !/scene|three/i.test(html), "it mentions the 3D scene");
-    const home = read(dist, "index.html");
-    const own = [...html.matchAll(/\s(?:href|src)="(\/_astro\/[^"]+)"/g)].map((m) => m[1]).filter((path) => !home.includes(path));
+    const own = [...html.matchAll(/\s(?:href|src)="(\/_astro\/[^"]+)"/g)].map((m) => m[1]);
     assert.ok(own.some((path) => path.endsWith(".webp")) && own.some((path) => path.endsWith(".css")), `own files: ${own}`);
     const bytes = html.length + own.reduce((sum, path) => sum + readFileSync(join(dist, path)).length, 0);
     assert.ok(bytes < 60_000, `${bytes} bytes`);
@@ -665,14 +663,13 @@ test("the engineering section puts the newest article first when there are many"
   }
 });
 
-test("the section and the home list the cases newest first, and one without a place in the order goes before them", () => {
+test("the engineering sections of the site and of the home list the cases newest first, and one without a place in the order goes before them", () => {
   for (const [lang, t] of Object.entries(ENGINEERING)) {
-    const [home, work, fixture] = lang === "es" ? ["es/index.html", "trabajo", "/es/trabajo/caso-de-prueba/"] : ["index.html", "work", "/work/fixture-case/"];
+    const [home, section, fixture] = lang === "es" ? ["es/index.html", "ingenieria", "/es/trabajo/caso-de-prueba/"] : ["index.html", "engineering", "/work/fixture-case/"];
     for (const [out, extra] of [[dist, []], [published, [fixture]]]) {
       const expected = [...extra, ...t.studies.map(({ path }) => path)];
       assert.deepEqual(listed(sectionPage(out, lang), t.cases[0]).map(({ path }) => path), expected, `${lang}: section`);
-      // The last entry of Work in the home is Barrilete.
-      assert.deepEqual(listed(read(out, home), work).map(({ path }) => path).slice(0, -1), expected, `${lang}: home`);
+      assert.deepEqual(homeCases(read(out, home), section).map(({ path }) => path), expected, `${lang}: home`);
     }
   }
 });
@@ -686,9 +683,9 @@ test("a kind with nothing published leaves no trace in the engineering section",
 });
 
 test("the menu of every page and the content of the home link the engineering section", () => {
-  for (const page of pages(dist)) {
+  for (const [out, page] of [dist, withoutNotes].flatMap((dir) => pages(dir).map((name) => [dir, name]))) {
     const t = ENGINEERING[page.startsWith("es/") ? "es" : "en"];
-    const html = read(dist, page);
+    const html = read(out, page);
     const links = tags(element(html, "nav", `aria-label="${t.nav}"`), "a").filter((link) => link.href === t.path);
     assert.equal(links.length, 1, `${page}: menu`);
     assert.equal(links[0]["aria-current"], `/${page}` === `${t.path}index.html` ? "page" : undefined, page);
@@ -786,11 +783,6 @@ test("a published note without a topic, or with one that has no name, fails the 
     }
     assert.match(output, message);
   }
-});
-
-test("only the home and the 404 page have scripts", () => {
-  assert.ok(pages(published).length > 40);
-  for (const page of pages(published).filter((file) => !HOMES.includes(file))) assert.doesNotMatch(read(published, page), /<script/, page);
 });
 
 /** The text of every JSON-LD block of a page. */
