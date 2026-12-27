@@ -15,7 +15,8 @@
   "dependencies": {
     "@astrojs/rss": "^4.0.20",
     "@fontsource-variable/geist": "^6.0.0",
-    "astro": "^7.5.3"
+    "astro": "^7.5.3",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

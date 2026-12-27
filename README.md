@@ -6,6 +6,8 @@ Personal site of Lautaro Oliver. Work in progress.
 
 - **Code:** [MIT](LICENSE).
 - **Texts:** all rights reserved, not covered by the MIT license. That is everything written in [`src/content/`](src/content/LICENSE.md), the site copy in `src/i18n.ts` (hero, intro and Barrilete summary) and the same words where they appear in `public/og.png`.
+- **Portrait:** `public/control-loop/lauti-portrait.webp` is all rights reserved, excluded from the MIT license.
+- **Three.js:** MIT, distributed with its package license.
 - **Fonts:** Geist keeps its own license, the [SIL Open Font License 1.1](https://openfontlicense.org/), shipped with the `@fontsource-variable/geist` package.
 
 ## Development

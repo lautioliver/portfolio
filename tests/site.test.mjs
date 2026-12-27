@@ -60,7 +60,8 @@ const DRAFT_TEXT = [
   "Un test que no puede fallar no prueba nada",
   "A test that can",
   "mutation testing",
-  "209",
+  "All 209 cases",
+  "Los 209 casos",
   "un-test-que-no-puede-fallar",
   "a-test-that-cant-fail",
 ];

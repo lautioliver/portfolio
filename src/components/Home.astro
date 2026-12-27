@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import ControlLoop from "./ControlLoop.astro";
 import { HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
 import { publishedIn } from "../lib/content";
 
@@ -10,13 +11,19 @@ interface Props {
 const { locale } = Astro.props;
 const t = ui[locale];
 const cases = await publishedIn("cases", locale);
+const paymentCase = cases.find(({ entry }) => entry.data.key === "valid-payment");
 const notes = await publishedIn("notes", locale);
 const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
 ---
 
-<Base locale={locale} title={SITE_NAME} description={t.intro[0]} alternates={alternates}>
+<Base locale={locale} title={SITE_NAME} description={t.intro[0]} alternates={alternates} controlLoop={Boolean(paymentCase)}>
+  {paymentCase ? (
+    <ControlLoop locale={locale} caseSummary={paymentCase.entry.data.summary} casePath={paymentCase.path} />
+  ) : (<>
   <h1 lang="en">{HERO.map((line) => <><span>{line}</span>{" "}</>)}</h1>
   <div class="about">{t.intro.map((paragraph) => <p>{paragraph}</p>)}</div>
+  </>)}
+  <div class="editorial-content">
   <section class="section" id={t.workId} aria-labelledby={`${t.workId}-heading`}>
     <h2 id={`${t.workId}-heading`}>{t.work}</h2>
     <div>
@@ -49,4 +56,5 @@ const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
       </section>
     )
   }
+  </div>
 </Base>
