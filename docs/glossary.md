@@ -12,6 +12,7 @@
 | step | A scroll position of the Control Loop; every layer has one, the case has three | `scroll-stop`, `data-phase` |
 | key phrase | The words of a layer's text that stay in the accent colour | `keyPhrases` |
 | kite | The object of the Control Loop scene ("barrilete"), assembled layer by layer | `kiteParts` |
+| lost kite | The page of any unknown address: a message, the kite that got away and one link home | `lost`, `src/pages/404.astro` |
 | encargado | The Orca bot of a project that proposes which issues to launch and, with the person's "yes", starts Orca workers that follow `implement-issue` and `review-pr` in the kit's worktrees (ADR-009) | skill `encargado`, bot «Encargado <project>» |
 
 A term that is not here is proposed in the PR that introduces it.

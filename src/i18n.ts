@@ -25,13 +25,7 @@ export const ui = {
     navigation: "Main",
     skip: "Skip to content",
     languageName: "English",
-    lost: {
-      name: "Page not found",
-      title: "The kite got away.",
-      text: "This page doesn't exist, or the wind took it.",
-      pull: "Pull the string",
-      read: "Read the notes",
-    },
+    lost: { title: "This page doesn't exist.", back: "Back to home" },
     intro: [
       "I'm Lautaro Oliver, a Computer Engineering student at UCASAL in Salta, Argentina.",
       "I'm interested in one specific problem: how to trust the work of coding agents. They now write a lot, and fast. The hard part is knowing what to review, which decisions not to delegate, and how to check that something works.",
@@ -67,13 +61,7 @@ export const ui = {
     navigation: "Principal",
     skip: "Saltar al contenido",
     languageName: "Español",
-    lost: {
-      name: "Página no encontrada",
-      title: "Se voló el barrilete.",
-      text: "Esta página no existe, o se la llevó el viento.",
-      pull: "Tirar del hilo",
-      read: "Ver las notas",
-    },
+    lost: { title: "Esta página no existe.", back: "Volver al inicio" },
     intro: [
       "Soy Lautaro Oliver, estudiante de Ingeniería Informática en la UCASAL, en Salta, Argentina.",
       "Me interesa un problema concreto: cómo confiar en el trabajo de los agentes de código. Hoy escriben mucho y rápido. Lo difícil es saber qué revisar, qué decisiones no delegar y cómo comprobar que algo funciona.",

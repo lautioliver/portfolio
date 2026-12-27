@@ -5,7 +5,7 @@ const PULL_MS = 1300;
 const REACH = 0.4;
 
 const link = document.querySelector(".pull");
-const sky = document.querySelector(".sky");
+const sky = document.querySelector(".lost main");
 const kite = document.querySelector(".kite");
 const end = document.querySelector(".kite-end");
 const path = document.querySelector(".pulled path");

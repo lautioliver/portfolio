@@ -19,7 +19,7 @@ npm ci
 npm run dev      # local server
 npm run check    # type check
 npm test         # build and check the output
-npm run build    # production build into dist/
+npm run build    # production build into .amplify/
 ```
 
 CI runs the type check, the tests and the build on every pull request and push to `main`.

@@ -10,14 +10,14 @@ How it is built today: `docs/architecture.md`. Decisions that are hard to revert
 
 ## Stack and commands
 
-Static site: Astro with TypeScript, plain CSS, Markdown content collections. No database or server; client-side JavaScript (Three.js) is permitted only for the progressive Control Loop home experience (ADR-002). Node 22.23.4 or later, npm.
+Static site: Astro with TypeScript, plain CSS, Markdown content collections. No database; the only server code is the page of unknown addresses, through the Amplify adapter (ADR-003). Client-side JavaScript is permitted only for the progressive Control Loop home experience, with Three.js (ADR-002), and for the string of the 404 page. Node 22.23.4 or later, npm.
 
 ```bash
 npm ci            # install from the lockfile
 npm run dev       # local server
 npm run check     # type check (astro check); there is no linter
 npm test          # builds the site into temporary folders and checks the output (node:test)
-npm run build     # production build into dist/
+npm run build     # production build into .amplify/
 ```
 
 CI (`.github/workflows/ci.yml`) runs `ci`, `check`, `test` and `build` on pull requests and pushes to `main`.
@@ -44,7 +44,7 @@ CI (`.github/workflows/ci.yml`) runs `ci`, `check`, `test` and `build` on pull r
 
 A hook (`scripts/agents/guardrails.py`, in `.claude/settings.json`) stops merging, approving PRs, pushing to trunk branches, tags, releases and `--no-verify` before they run. In Codex, Copilot and Cursor it is registered by `.codex/hooks.json`, `.github/hooks/guardrails.json` and `.cursor/hooks.json`. If it stops you, do not look for another way: ask the person to run it themselves (in Claude Code, with `! <command>`). Changing the hook, the script or those registrations requires asking first.
 
-Sensitive paths of this project: content schema `src/content.config.ts`, public URL and routing `astro.config.mjs`, CI `.github/workflows/`. There is no database, auth or deploy configuration.
+Sensitive paths of this project: content schema `src/content.config.ts`, public URL and routing `astro.config.mjs`, CI `.github/workflows/`, deploy `amplify.jsonc`. There is no database or auth.
 
 ### If it touches the database
 
