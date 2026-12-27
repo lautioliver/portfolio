@@ -601,7 +601,7 @@ const ENGINEERING = {
     // Newest first, as the section and the home list them.
     studies: [
       {
-        path: "/work/the-review-that-could-run-a-strangers-code/", title: "The review that could run a stranger's code", meta: "2 min read",
+        path: "/work/the-review-that-could-run-a-strangers-code/", title: "The review that could run a stranger's code", meta: "3 min read",
         headings: ["Context", "Problem", "How it was found", "Decision", "How it was checked", "What I don't know", "What I learned"],
       },
       {
@@ -618,7 +618,7 @@ const ENGINEERING = {
     inShort: "En breve", contents: "Contenido",
     studies: [
       {
-        path: "/es/trabajo/la-revision-que-podia-ejecutar-codigo-de-un-desconocido/", title: "La revisión que podía ejecutar código de un desconocido", meta: "3 min de lectura",
+        path: "/es/trabajo/la-revision-que-podia-ejecutar-codigo-de-un-desconocido/", title: "La revisión que podía ejecutar código de un desconocido", meta: "2 min de lectura",
         headings: ["Contexto", "Problema", "Cómo se encontró", "Decisión", "Cómo se comprobó", "Lo que no sé", "Qué aprendí"],
       },
       {

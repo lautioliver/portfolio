@@ -28,10 +28,16 @@ export async function published(kind: Kind): Promise<Piece[]> {
   }));
 }
 
-/** Published entries of one language, newest first when they have a date. */
+/** Keys of the cases, newest first: a case has no date. One that is missing here goes before them. */
+const caseOrder = ["review-stranger-code", "valid-payment"];
+
+/** Published entries of one language, newest first. */
 export async function publishedIn(kind: Kind, locale: Locale): Promise<Piece[]> {
   const time = (piece: Piece) => ("date" in piece.entry.data ? (piece.entry.data.date?.getTime() ?? 0) : 0);
-  return (await published(kind)).filter((piece) => piece.locale === locale).sort((a, b) => time(b) - time(a));
+  const place = (piece: Piece) => (kind === "cases" ? caseOrder.indexOf(piece.entry.data.key) : 0);
+  return (await published(kind))
+    .filter((piece) => piece.locale === locale)
+    .sort((a, b) => place(a) - place(b) || time(b) - time(a));
 }
 
 /** Minutes to read a piece at 200 words per minute. A case also shows its summary, in the card. */
