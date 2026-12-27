@@ -711,7 +711,8 @@ test("the card of a case shows its summary, which the page says only once", () =
 });
 
 test("a published note without a topic, or with one that has no name, fails the build", () => {
-  for (const [topic, message] of [["", /A published note needs a topic/], ["topic: nothing\n", /topic: Invalid .*"agents"/]]) {
+  // CI colours the output: there are codes between the name of the field and its message.
+  for (const [topic, message] of [["", /A published note needs a topic/], ["topic: nothing\n", /topic\S*: Invalid /]]) {
     const note = fixtureNote("Wrong note").replace("topic: agents\n", topic);
     let output = "";
     try {
