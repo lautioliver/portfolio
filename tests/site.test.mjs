@@ -253,6 +253,8 @@ test("every page links a favicon in SVG, ICO and touch sizes", () => {
 });
 
 const HOMES = ["index.html", "es/index.html"];
+/** The mark of a key phrase, with nothing inside but its words. */
+const KEY = /<span class="key">([^<]+)<\/span>/g;
 const chapterOf = (html, id) => html.match(new RegExp(`<article id="cl-${id}"[\\s\\S]*?</article>`))?.[0] ?? assert.fail(`no chapter ${id}`);
 
 test("both home pages expose five Control Loop layers, a portrait and motion controls", () => {
@@ -305,7 +307,7 @@ test("the home shows the case summary once and still links the case from Work", 
       "Yo decidí la regla nueva, y un test cubre el caso.",
     ]],
   ]) {
-    const html = read(dist, page).replaceAll("&#39;", "'");
+    const html = read(dist, page).replaceAll("&#39;", "'").replace(KEY, "$1");
     const body = html.slice(html.indexOf("<body"));
     for (const sentence of sentences) {
       assert.equal(body.split(sentence).length - 1, 1, `${page}: ${sentence}`);
@@ -336,6 +338,29 @@ test("the home loads Three.js on demand, not with the page", () => {
       const text = read(dist, script);
       assert.ok(text.length < 20_000, `${script}: ${text.length} bytes load with the page`);
       assert.match(text, /import\(/, `${script} does not load the scene`);
+    }
+  }
+});
+
+test("each explained layer marks its key phrase inside the approved text, in one piece", () => {
+  const texts = readFileSync(join(ROOT, "src/i18n.ts"), "utf8");
+  for (const [page, approach, risk, review, decision, barrilete, about] of [
+    ["index.html", "how to trust the work of coding agents", "a wrong refund", "before the merge", "I decided the new rule",
+      "take an idea from plan to code without losing control", "what goes wrong"],
+    ["es/index.html", "cómo confiar en el trabajo de los agentes de código", "una devolución equivocada", "antes del merge", "Yo decidí la regla nueva",
+      "llevar una idea del plan al código sin perder el control", "lo que sale mal"],
+  ]) {
+    const html = read(dist, page).replaceAll("&#39;", "'");
+    const keys = (id) => [...chapterOf(html, id).matchAll(KEY)].map((m) => m[1]);
+    assert.deepEqual(keys("approach"), [approach], page);
+    assert.deepEqual(keys("case"), [risk, review, decision], page);
+    assert.deepEqual(keys("barrilete"), [barrilete], page);
+    assert.deepEqual(keys("about"), [about], page);
+    // The paragraphs hold no other markup: they are read, selected and copied as normal text.
+    for (const id of ["approach", "barrilete", "about"]) {
+      const paragraphs = [...chapterOf(html, id).matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => m[1].replace(KEY, "$1"));
+      assert.ok(paragraphs.length > 0, id);
+      for (const text of paragraphs) assert.ok(!text.includes("<") && texts.includes(`"${text}"`), `${page}: changed text: ${text}`);
     }
   }
 });

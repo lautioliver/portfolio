@@ -40,6 +40,7 @@ async function start(name, { canvas2d = true } = {}) {
       this.offsetWidth = 358;
       this.offsetHeight = 240;
       this.offsetTop = 560;
+      this.offsetLeft = 16;
       this.style = {};
       this.attrs = {};
       this.events = {};
@@ -126,6 +127,42 @@ async function start(name, { canvas2d = true } = {}) {
     get scrollY() { return scrollY; }, get frames() { return frames; }, get drawn() { return drawn; },
   };
 }
+
+test("a text lights up before its step, is complete with room to read it, and never dims again", async () => {
+  const { createReading, travel } = await import("../src/experience/reading.js");
+  const LAST = LAYERS.length - 1;
+  for (let step = 1; step <= LAST; step++) {
+    const reading = createReading(LAYERS.length);
+    const seen = [];
+    for (let q = step - 1; q <= step + 0.0001; q += 0.01) seen.push([q, reading.update(q)[step]]);
+    assert.equal(seen[0][1], 0, `step ${step} starts dim`);
+    assert.ok(seen.some(([, light]) => light > 0.3 && light < 0.7), `step ${step} lights up gradually`);
+    for (const [q, light] of seen) if (light > 0) assert.ok(travel(q) > step - 0.26, `step ${step} lights up before it is on screen`);
+    // Lit before the stop, and the scene still holds after it.
+    const lit = seen.find(([, light]) => light === 1)[0];
+    assert.ok(lit < step - 0.05, `step ${step} is lit too late: ${lit}`);
+    if (step < LAST) assert.equal(travel(step + 0.3), step);
+    // Going back does not dim what was read, not even a text left halfway.
+    assert.equal(reading.update(step - 0.6)[step], 1);
+    const half = createReading(LAYERS.length);
+    const reached = half.update(step - 0.25)[step];
+    assert.ok(reached > 0 && reached < 1);
+    assert.equal(half.update(step - 0.4)[step], reached);
+  }
+  assert.equal(createReading(LAYERS.length).update(0)[0], 1, "the first layer is lit from the start");
+});
+
+test("without lighting, or on the way to a chosen layer, the text is complete", async () => {
+  const { createReading } = await import("../src/experience/reading.js");
+  const still = createReading(LAYERS.length);
+  assert.equal(still.update(0.65, { lit: true })[1], 1);
+  assert.equal(still.update(0.65)[1], 1, "it stays lit when the motion resumes");
+  const jump = createReading(LAYERS.length);
+  assert.ok(jump.update(2.6, { jump: 5 }).every((light) => light === 1));
+  const after = jump.update(5);
+  assert.equal(after[5], 1);
+  assert.equal(after[6], 0, "the layers that were not visited still light up later");
+});
 
 test("without any renderer the page goes back to the plain content and stays there", async () => {
   const warn = console.warn;
