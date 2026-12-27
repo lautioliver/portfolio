@@ -16,3 +16,4 @@ Instructions for models: read AGENTS.md (conventions and autonomy). What runs to
 - [ADR-004: `/orchestrate` launch mode per role (bk or subagent)](decisions/kit/ADR-004-orchestrate-launch-mode-per-role.md)
 - [ADR-001: static Astro site with two locales](decisions/ADR-001-static-astro-site.md)
 - [AGENTS.md](../AGENTS.md)
+- [ADR-002: Control Loop home experience](decisions/ADR-002-control-loop-home.md)

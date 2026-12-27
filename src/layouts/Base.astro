@@ -1,5 +1,6 @@
 ---
 import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/geist-mono/wght.css";
 import "../styles/global.css";
 import { EMAIL, GITHUB, HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
 import { publishedIn, type Alternates } from "../lib/content";
@@ -11,9 +12,10 @@ interface Props {
   /** The page in each language it exists in. A page without it (404) is not indexed. */
   alternates?: Alternates;
   type?: "website" | "article";
+  controlLoop?: boolean;
 }
 
-const { locale, title, description, alternates, type = "website" } = Astro.props;
+const { locale, title, description, alternates, type = "website", controlLoop = false } = Astro.props;
 const t = ui[locale];
 const hasNotes = (await publishedIn("notes", locale)).length > 0;
 const absolute = (path: string) => new URL(path, Astro.site).href;
@@ -62,9 +64,9 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
-  <body>
+  <body class:list={[controlLoop && "control-loop-home"]}>
     <a class="skip" href="#content">{t.skip}</a>
-    <header>
+    <header class:list={[controlLoop && "header"]}>
       <a class="name" href={t.home}>{SITE_NAME}</a>
       <nav aria-label={t.navigation}>
         <a href={`${t.home}#${t.workId}`}>{t.work}</a>
@@ -78,6 +80,7 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
           ))
         }
       </nav>
+      {controlLoop && <button id="pause" type="button" aria-pressed="false" aria-label={locale === "es" ? "Pausar movimiento" : "Pause motion"}><i aria-hidden="true"></i><span>{locale === "es" ? "Pausar" : "Pause"}</span></button>}
     </header>
     <main id="content" tabindex="-1">
       <slot />
