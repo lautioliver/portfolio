@@ -258,14 +258,30 @@ test("favicon.ico carries the logo at 16 and 32 px", () => {
   assert.deepEqual(sizes, [[16, 16], [32, 32]], "favicon.ico sizes");
 });
 
-/** The strokes of the logo, without the background tile of the favicon. */
+/** The shapes of a drawing of the logo, without the background tile of the favicon. */
 const logoShapes = (svg) => [...svg.matchAll(/<(path|rect|circle)\b[^>]*>/g)]
   .map((m) => [m[1], attributes(m[0])])
   .filter(([, shape]) => shape.width !== "120");
+const ORBIT = { d: "M21 15 V60 A39 39 0 1 0 40.5 26.225", stroke: "#e7e7e3", "stroke-linecap": "round", fill: "none" };
+const NUCLEUS = { rx: "1.5", transform: "rotate(45 60 60)", stroke: "#f3a573", fill: "none" };
+const START = { cx: "21", cy: "15", fill: "#f3a573" };
+const LOGO = [
+  ["path", { ...ORBIT, "stroke-width": "7" }],
+  ["rect", { ...NUCLEUS, x: "45", y: "45", width: "30", height: "30", "stroke-width": "5" }],
+  ["circle", { ...START, r: "5" }],
+];
+/** The same drawing with heavier shapes, so that it reads at 16 px. Only the favicon uses it. */
+const OPTICAL_LOGO = [
+  ["path", { ...ORBIT, "stroke-width": "10" }],
+  ["rect", { ...NUCLEUS, x: "47", y: "47", width: "26", height: "26", "stroke-width": "8" }],
+  ["circle", { ...START, r: "8" }],
+];
 
-test("the header shows the logo of the favicon beside the name, in one home link, in both languages", () => {
-  const logo = logoShapes(read(dist, "favicon.svg"));
-  assert.deepEqual(logo.map(([name]) => name), ["path", "rect", "circle"]);
+test("the favicon draws the optical variant of the logo", () => {
+  assert.deepEqual(logoShapes(read(dist, "favicon.svg")), OPTICAL_LOGO);
+});
+
+test("the header shows the logo beside the name, in one home link, in both languages", () => {
   const withHeader = pages(published).filter((page) => page !== "404.html");
   for (const page of ["index.html", "es/index.html"]) assert.ok(withHeader.includes(page), page);
   for (const folder of ["work/", "es/trabajo/", "notes/", "es/notas/"]) assert.ok(withHeader.some((page) => page.startsWith(folder)), folder);
@@ -281,7 +297,7 @@ test("the header shows the logo of the favicon beside the name, in one home link
     assert.equal(tags(svg, "svg")[0]["aria-hidden"], "true", page);
     assert.doesNotMatch(svg, /<title|<desc|\sid=|aria-label/, page);
     assert.equal(tags(svg, "svg")[0].viewBox, "0 0 120 120", page);
-    assert.deepEqual(logoShapes(svg), logo, page);
+    assert.deepEqual(logoShapes(svg), LOGO, page);
   }
 });
 
