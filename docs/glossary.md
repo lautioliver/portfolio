@@ -8,7 +8,9 @@
 | note | A short article of the owner's | `notes` collection |
 | draft | An entry that is written but must not be built or listed | `draft`, `published` |
 | locale | The language of a page: `en` (at `/`) or `es` (at `/es/`) | `Locale` |
-| layer | A stage of the concentric Control Loop experience, linked to one part of the profile | `layerGroups`, `data-chapter` |
+| layer | One of the five stages of the Control Loop experience, linked to one part of the profile | `data-chapter`, `data-layer` |
+| step | A scroll position of the Control Loop; every layer has one, the case has three | `scroll-stop`, `data-phase` |
+| kite | The object of the Control Loop scene ("barrilete"), assembled layer by layer | `kiteParts` |
 | encargado | The Orca bot of a project that proposes which issues to launch and, with the person's "yes", starts Orca workers that follow `implement-issue` and `review-pr` in the kit's worktrees (ADR-009) | skill `encargado`, bot «Encargado <project>» |
 
 A term that is not here is proposed in the PR that introduces it.

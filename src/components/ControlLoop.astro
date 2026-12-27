@@ -13,14 +13,30 @@ const es = locale === "es";
 const l = (en: string, spanish: string) => es ? spanish : en;
 const layers = [
   l("Identity", "Identidad"), l("Approach", "Enfoque"),
-  l("Risk", "Riesgo"), l("Review", "Revisión"),
-  l("Decision", "Decisión"), "Barrilete",
-  l("About", "Sobre mí"), t.contact,
+  l("Case study", "Caso real"), "Barrilete",
+  `${l("About", "Sobre mí")} · ${t.contact}`,
 ];
-const caseParts = caseSummary.split(/(?<=\.)\s+/u);
-const [risk, review, ...decision] = caseParts;
+// One case layer, three scroll steps: the approved summary, one sentence per step.
+const [risk, review, ...decision] = caseSummary.split(/(?<=\.)\s+/u);
+const phases = [
+  [l("Risk", "Riesgo"), risk],
+  [l("Review", "Revisión"), review],
+  [l("Decision", "Decisión"), decision.join(" ")],
+];
+const anchors = ["identity", "approach", "case", "barrilete", "about"];
+const steps = [0, 1, 2, 2, 2, 3, 4];
 ---
 <div class="journey" data-control-loop>
+  <!-- Lays out the pinned scene before the first paint. It goes back to the plain page if the script does not arrive. -->
+  <script is:inline>
+    (() => {
+      const root = document.documentElement;
+      const plain = () => { if (!window.controlLoopStarted) root.classList.remove("control-loop-ready"); };
+      root.classList.add("control-loop-ready");
+      addEventListener("error", (event) => { if (event.target instanceof HTMLScriptElement) plain(); }, true);
+      setTimeout(plain, 6000);
+    })();
+  </script>
   <div class="experience" id="experience">
     <div class="atmosphere" aria-hidden="true"></div>
     <div class="grid" aria-hidden="true"></div>
@@ -33,75 +49,56 @@ const [risk, review, ...decision] = caseParts;
       </div>
       <figcaption><span>{SITE_NAME}</span><small>{l("Computer Engineering · UCASAL", "Ingeniería Informática · UCASAL")}</small></figcaption>
     </figure>
-    <div class="depth-indicator" aria-hidden="true">
-      <div class="depth-top"><span>{l("LAYER", "CAPA")}</span><strong id="depth-number">01</strong><span>/ 08</span></div>
-      <div class="depth-rule"><span id="depth-meter"></span></div>
-      <span id="layer-name">{layers[0]}</span>
-    </div>
     <div class="copy-layer">
-      <article id="cl-identity" class="chapter hero-copy" data-chapter="0">
-        <div class="identity"><strong>{SITE_NAME}</strong><span>{l("Salta, Argentina", "Salta, Argentina")}</span></div>
-        <h1 lang="en">{HERO.map((line, i) => <><span class:list={["phrase", i === 1 && "orange"]}>{line}</span>{" "}</>)}</h1>
-        <a href="#cl-approach" class="action">{l("Explore the layers", "Descubrir las capas")}</a>
+      <article id="cl-identity" class="chapter hero-copy active" data-chapter="0">
+        <div class="identity"><strong>{SITE_NAME}</strong><span>Salta, Argentina</span></div>
+        <h1 lang="en">{HERO.map((line) => <><span class="phrase">{line}</span>{" "}</>)}</h1>
+        <div class="chapter-actions">
+          <a href="#cl-approach" class="action">{l("Explore the layers", "Descubrir las capas")}</a>
+          <a href={`#${t.workId}`} class="action subtle">{t.work}</a>
+        </div>
       </article>
-      <article id="cl-approach" class="chapter approach-copy" data-chapter="1">
-        <h2><span class="phrase">{l("My approach", "Mi enfoque")}</span></h2>
+      <article id="cl-approach" class="chapter" data-chapter="1">
+        <h2>{l("My approach", "Mi enfoque")}</h2>
         <p>{t.intro[1]}</p>
       </article>
-      <article id="cl-risk" class="chapter case-copy risk-copy" data-chapter="2">
-        <span class="kicker">{l("CASE STUDY", "CASO REAL")}</span>
-        <h2><span class="phrase">{l("Risk", "Riesgo")}</span></h2>
-        <p>{risk}</p>
-      </article>
-      <article id="cl-review" class="chapter case-copy review-copy" data-chapter="3">
-        <span class="kicker">{l("CASE STUDY", "CASO REAL")}</span>
-        <h2><span class="phrase orange">{l("Review", "Revisión")}</span></h2>
-        <p>{review}</p>
-      </article>
-      <article id="cl-decision" class="chapter case-copy decision-copy" data-chapter="4">
-        <span class="kicker">{l("CASE STUDY", "CASO REAL")}</span>
-        <h2><span class="phrase safe">{l("Decision", "Decisión")}</span></h2>
-        <p>{decision.join(" ")}</p>
+      <article id="cl-case" class="chapter case-copy" data-chapter="2">
+        <h2 class="kicker">{layers[2]}</h2>
+        <div class="phases">
+          {phases.map(([name, text], i) => (
+            <section class="phase" data-phase={String(i)}>
+              <h3>{name}</h3>
+              <p>{text}</p>
+            </section>
+          ))}
+        </div>
         <a class="action subtle" href={casePath}>{l("Read the case", "Leer el caso")}</a>
       </article>
-      <article id="cl-barrilete" class="chapter workflow-copy" data-chapter="5">
-        <h2><span class="phrase orange">Barrilete</span></h2>
+      <article id="cl-barrilete" class="chapter workflow-copy" data-chapter="3">
+        <h2 class="accent">Barrilete</h2>
         <p>{t.intro[2]}</p>
         <div class="workflow-tabs" role="group" aria-label={l("Workflow stages", "Etapas del flujo")}>
-          {[l("Plan", "Planificar"), l("Build", "Implementar"), l("Review", "Revisar")].map((label,i) => <button type="button" data-work={String(i)} aria-pressed={i === 0} class:list={[i === 0 && "selected"]}>{label}</button>)}
+          {[l("Plan", "Planificar"), l("Build", "Implementar"), l("Review", "Revisar")].map((label, i) => <button type="button" data-work={String(i)} aria-pressed={i === 0 ? "true" : "false"} class:list={[i === 0 && "selected"]}>{label}</button>)}
         </div>
-        <div class="chapter-actions">
-          <a class="action" href={t.barrilete.url}>{l("Visit Barrilete", "Visitar Barrilete")}</a>
-          <a class="action subtle" href={`#${t.workId}`}>{t.work}</a>
-        </div>
+        <a class="action" href={t.barrilete.url}>{l("Visit Barrilete", "Visitar Barrilete")}</a>
       </article>
-      <article id="cl-about" class="chapter about-copy" data-chapter="6">
-        <h2><span class="phrase">{layers[6]}</span></h2>
+      <article id="cl-about" class="chapter about-copy" data-chapter="4">
+        <h2>{l("About", "Sobre mí")}</h2>
         <p>{t.intro[0]}</p>
         <p>{t.intro[3]}</p>
-      </article>
-      <article id="cl-contact" class="chapter contact-copy" data-chapter="7">
-        <h2><span class="phrase orange">{t.contact}</span></h2>
-        <a class="contact-mail" href={`mailto:${EMAIL}`}>{EMAIL}</a>
-        <a class="action subtle" href={GITHUB}>GitHub / lautioliver</a>
+        <div class="chapter-actions" role="group" aria-label={t.contact}>
+          <a class="action" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+          <a class="action subtle" href={GITHUB}>GitHub / lautioliver</a>
+        </div>
       </article>
     </div>
-    <div class="bottom-hud">
-      <div class="hud-progress">
-        <div class="progress-bar" aria-hidden="true"><span id="progress"></span></div>
-        <nav class="journey-nav" aria-label={l("Explore the layers", "Recorrer las capas")}>
-          {layers.map((name,i) => <button type="button" data-go={String(i)} aria-label={name}>{name}</button>)}
-        </nav>
-      </div>
-      <div class="hud-right">
-        <button type="button" id="prev" aria-label={l("Previous layer", "Capa anterior")}><span class="chev left"></span></button>
-        <button type="button" id="next" aria-label={l("Next layer", "Capa siguiente")}><span class="chev right"></span></button>
-      </div>
-    </div>
-    <div class="scene-hint"><span class="mouse-icon" aria-hidden="true"></span><span>{l("Scroll into the nucleus", "Desplazá para entrar al núcleo")}</span></div>
+    <nav class="journey-nav" aria-label={l("Explore the layers", "Recorrer las capas")}>
+      {layers.map((name, i) => <button type="button" data-go={String(i)} aria-label={name}><span>{name}</span></button>)}
+    </nav>
+    <div class="scene-hint" id="hint" aria-hidden="true"><span class="mouse-icon"></span><span>{l("Scroll into the nucleus", "Desplazá para entrar al núcleo")}</span></div>
   </div>
   <div class="scroll-track" aria-hidden="true">
-    {["identity", "approach", "risk", "review", "decision", "barrilete", "about", "contact"].map((key) => <div class="scroll-stop" data-anchor={`cl-${key}`}></div>)}
+    {steps.map((layer) => <div class="scroll-stop" data-layer={String(layer)} data-anchor={`cl-${anchors[layer]}`}></div>)}
   </div>
 </div>
 <script>

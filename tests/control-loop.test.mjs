@@ -20,8 +20,9 @@ test("the kite is assembled layer by layer and is complete only on the last one"
   assert.ok(built.at(-2).length < built.at(-1).length);
 });
 
-test("software renderer draws every scroll step, the case phases and the Barrilete stages", async () => {
-  let drawn = 0, frames = 0, callbacks = [], scrollY = 0;
+/** Runs the page script on a minimal page without WebGL; `canvas2d: false` leaves it with no renderer at all. */
+async function start(name, { canvas2d = true } = {}) {
+  let drawn = 0, frames = 0, callbacks = [], scrollY = 0, resized = () => {};
   const width = 390, height = 844;
   class Element {
     constructor(id) {
@@ -95,10 +96,11 @@ test("software renderer draws every scroll step, the case phases and the Barrile
   root.lang = "es";
   globalThis.document = {
     getElementById: get, documentElement: root,
+    querySelector: () => new Element("header"),
     querySelectorAll: (q) => q === ".scroll-stop" ? stops : [],
     createElement(tag) {
       const el = new Element(tag);
-      if (tag === "canvas") el.getContext = (type) => type === "2d" ? context : null;
+      if (tag === "canvas") el.getContext = (type) => type === "2d" && canvas2d ? context : null;
       return el;
     },
     hidden: false,
@@ -108,24 +110,56 @@ test("software renderer draws every scroll step, the case phases and the Barrile
   globalThis.addEventListener = () => {};
   globalThis.devicePixelRatio = 1;
   globalThis.requestAnimationFrame = (fn) => callbacks.push(fn);
-  globalThis.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } };
-  await import("../src/experience/control-loop.js");
-  assert.ok(root.classList.contains("control-loop-ready"), "the text is laid out before the scene loads");
-  assert.equal(get("pause").attrs["aria-pressed"], "true");
+  globalThis.ResizeObserver = class { constructor(f) { resized = f; } observe() { resized(); } };
+  await import(`../src/experience/control-loop.js?${name}`);
   let now = 100;
   const tick = () => { now += 50; const pending = callbacks; callbacks = []; pending.forEach((cb) => cb(now)); };
-  assert.equal(frames, 0);
-  tick();
-  for (let tries = 0; !root.classList.contains("control-loop-scene"); tries++) {
-    assert.ok(tries < 400, "the scene never loaded");
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  const until = async (done, message) => {
+    for (let tries = 0; !done(); tries++) {
+      assert.ok(tries < 400, message);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  };
+  return {
+    get, root, chapters, phases, controls, works, height, tick, until,
+    resize: () => resized(), scroll: (y) => { scrollY = y; },
+    get scrollY() { return scrollY; }, get frames() { return frames; }, get drawn() { return drawn; },
+  };
+}
+
+test("without any renderer the page goes back to the plain content and stays there", async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const page = await start("no-renderer", { canvas2d: false });
+    page.tick();
+    await page.until(() => !page.root.classList.contains("control-loop-ready"), "the page never gave up");
+    page.resize();
+    page.tick();
+    for (const el of [...page.chapters, ...page.phases, page.get("portrait")]) {
+      assert.equal(el.inert, false);
+      assert.equal(el.attrs["aria-hidden"], undefined);
+    }
+    assert.ok(!page.root.classList.contains("control-loop-ready"));
+  } finally {
+    console.warn = warn;
   }
+});
+
+test("software renderer draws every scroll step, the case phases and the Barrilete stages", async () => {
+  const page = await start("software");
+  const { get, root, chapters, phases, controls, works, height, tick } = page;
+  assert.ok(root.classList.contains("control-loop-ready"), "the text is laid out before the scene loads");
+  assert.equal(get("pause").attrs["aria-pressed"], "true");
+  assert.equal(page.frames, 0);
+  tick();
+  await page.until(() => root.classList.contains("control-loop-scene"), "the scene never loaded");
   const steps = [];
   for (let step = 0; step < LAYERS.length; step++) {
-    scrollY = step * height;
-    const before = frames;
+    page.scroll(step * height);
+    const before = page.frames;
     tick();
-    assert.equal(frames, before + 1, `step ${step} is drawn`);
+    assert.equal(page.frames, before + 1, `step ${step} is drawn`);
     assert.equal(chapters.findIndex((el) => el.classList.contains("active")), LAYERS[step]);
     chapters.forEach((el, i) => assert.equal(el.inert, i !== LAYERS[step], `chapter ${i} at step ${step}`));
     assert.equal(controls[LAYERS[step]].attrs["aria-current"], "step");
@@ -137,26 +171,26 @@ test("software renderer draws every scroll step, the case phases and the Barrile
   // Every menu button goes to the first step of its layer.
   for (let layer = 0; layer < 5; layer++) {
     controls[layer].events.click();
-    assert.equal(scrollY, LAYERS.indexOf(layer) * height);
+    assert.equal(page.scrollY, LAYERS.indexOf(layer) * height);
     tick();
     assert.equal(controls[layer].attrs["aria-current"], "step");
   }
-  assert.ok(drawn > 0);
+  assert.ok(page.drawn > 0);
   controls[3].events.click();
   tick();
-  for (let i = 0; i < 3; i++) {
+  for (const i of [1, 2, 0]) {
     works[i].events.click();
-    const before = frames;
+    const before = page.frames;
     tick();
     assert.equal(works[i].attrs["aria-pressed"], "true");
-    assert.equal(frames, before + 1, `stage ${i} is drawn`);
+    assert.equal(page.frames, before + 1, `stage ${i} is drawn`);
   }
   // Nothing moves while paused, so nothing is drawn again.
-  const still = frames;
+  const still = page.frames;
   tick();
-  assert.equal(frames, still);
+  assert.equal(page.frames, still);
   get("pause").events.click();
   assert.equal(get("pause").attrs["aria-pressed"], "false");
   tick();
-  assert.equal(frames, still + 1);
+  assert.equal(page.frames, still + 1);
 });

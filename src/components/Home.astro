@@ -31,7 +31,8 @@ const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
         cases.map(({ entry, path }) => (
           <article>
             <h3><a href={path}>{entry.data.title}</a></h3>
-            <p>{entry.data.summary}</p>
+            {/* The Control Loop already tells the featured case in full: here it is only its title. */}
+            {entry.id !== paymentCase?.entry.id && <p>{entry.data.summary}</p>}
           </article>
         ))
       }

@@ -1,5 +1,6 @@
 ---
 import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/geist-mono/wght.css";
 import "../styles/global.css";
 import { EMAIL, GITHUB, HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
 import { publishedIn, type Alternates } from "../lib/content";
@@ -79,7 +80,7 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
           ))
         }
       </nav>
-      {controlLoop && <div class="header-right"><button id="pause" type="button" aria-pressed="false" aria-label={locale === "es" ? "Pausar movimiento" : "Pause motion"}><i aria-hidden="true"></i><span>{locale === "es" ? "Pausar" : "Pause"}</span></button></div>}
+      {controlLoop && <button id="pause" type="button" aria-pressed="false" aria-label={locale === "es" ? "Pausar movimiento" : "Pause motion"}><i aria-hidden="true"></i><span>{locale === "es" ? "Pausar" : "Pause"}</span></button>}
     </header>
     <main id="content" tabindex="-1">
       <slot />

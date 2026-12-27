@@ -29,3 +29,17 @@ ADR-001 established static Astro and two locales. The owner wants the portfolio'
 - Static hosting remains unchanged. The 3D bundle and portrait add weight only to the home experience.
 - GPU rendering and software fallback need device-level validation, particularly short/small screens, keyboard navigation and motion preferences. The software path prioritizes legibility and is less efficient than WebGL.
 - The change is delivered through issue #3; merge and deployment remain the owner's decision.
+
+## Amendment 2026-12-27
+
+The owner approved an alternative version of this experience. If it is merged, these points replace what the Decision says about them; the rest stands.
+
+1. **Five layers, not eight:** identity, approach, the case, Barrilete, and about with contact. The case is one scene with three scroll steps (risk, review, decision), so the journey has seven steps and ends about four screens down instead of eight. The Work list shows the featured case by its title only, because the layer already tells its summary.
+2. **One object from start to end: a kite ("barrilete").** It stays at the origin and each layer fits a part of it: frame, spars, upper sail, lower sail, and finally tail and string, which reaches the portrait. This replaces the concentric shells and the final nucleus. The mechanisms of each layer work on the kite and leave.
+3. **The layer menu is the only progress control.** There is no counter, progress bar or arrows; the scroll hint belongs to the first layer.
+4. **One accent colour for the whole site,** the orange `#f3a573`. Green is only used inside the scenes, for "verified".
+5. **The text does not wait for the 3D.** A small script lays out the page and Three.js loads after it, in its own file; the software renderer is a third file, requested only without WebGL. If neither renderer works, the page returns to the plain content.
+6. **While paused, or with reduced motion, there is no camera travel:** each step is a still picture.
+7. **Small mono text uses Geist Mono,** self-hosted from `@fontsource-variable/geist-mono`.
+
+The scene code is now several files in `src/experience/`, not only `control-loop.js`.

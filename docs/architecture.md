@@ -15,18 +15,22 @@ A static Astro site with TypeScript ([ADR-001](decisions/ADR-001-static-astro-si
 | Head (canonical, hreflang, Open Graph), header and footer | `src/layouts/Base.astro` |
 | Home and article templates | `src/components/Home.astro`, `src/components/Article.astro` |
 | Routes, feeds and sitemap | `src/pages/`, `src/lib/feed.ts` |
-| Control Loop markup, spatial models, interaction | `src/components/ControlLoop.astro`, `src/experience/control-loop.js` |
+| Control Loop markup | `src/components/ControlLoop.astro` |
+| Scroll, texts, layer menu and pause (loads with the page) | `src/experience/control-loop.js` |
+| The 3D scene, with Three.js (loads after the text) | `src/experience/scene.js` |
+| Which parts of the kite are fitted at each scroll step | `src/experience/kite-parts.js` |
+| Renderer for devices without WebGL (loads only there) | `src/experience/software-renderer.js` |
 | Control Loop styles and public portrait | `src/styles/control-loop.css`, `public/control-loop/` |
-| Shared styles and fonts (Geist, from the package) | `src/styles/global.css` |
+| Shared styles, accent colour and fonts (Geist and Geist Mono, from their packages) | `src/styles/global.css` |
 | Favicon, share image (`og.png`) and `robots.txt`, copied as they are | `public/` |
-| Tests of the built output | `tests/site.test.mjs` |
+| Tests of the built output, and of the Control Loop script | `tests/site.test.mjs`, `tests/control-loop.test.mjs` |
 
 ## Flows
 
 - **A page:** a route in `src/pages/` renders a template inside `src/layouts/Base.astro`. English is at `/`, Spanish at `/es/`; cases at `/work/` and `/es/trabajo/`, notes at `/notes/` and `/es/notas/`. The file name is the URL slug.
-- **Home experience:** scroll advances through eight concentric layers while projected labels and copy follow the camera. The renderer is enabled only when initialized; otherwise the same HTML is displayed in normal flow. A pause control and reduced-motion preference suppress continuous animation.
+- **Home experience:** scroll advances through five layers in seven steps (the case has three: risk, review and decision). One kite stays in the scene and gains a part in each layer; the last one shows it complete, tied to the portrait. The text is laid out first and the 3D arrives after it. Without JavaScript or without any renderer, the same HTML is displayed in normal flow. While paused, or with reduced motion, each step is a still picture.
 - **Translations:** two entries with the same `key` are one piece; hreflang, the sitemap and the language link come from it.
-- **Share image:** `public/og.png` repeats the name and the hero; if either changes, the image is redrawn by hand.
+- **Share image:** `public/og.png` repeats the name, the hero and the accent colour; if any of them changes, the image is redrawn by hand.
 - **Publishing a note:** set `draft: false` and add a `date` in both language files. The Notes section, its nav link, the pages, the sitemap entries and the feed items appear with it.
 
 ## Run it locally
