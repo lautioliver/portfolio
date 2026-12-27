@@ -2,7 +2,7 @@
 // and stays small; the 3D scene (scene.js, with Three.js) arrives later and only draws.
 // Without this script, or without any renderer, the Astro markup is the readable page.
 import { clamp, ease, lerp } from "./kite-parts.js";
-import { createReading, travel } from "./reading.js";
+import { createReading } from "./reading.js";
 import { createWordLight } from "./word-light.js";
 
 const root = document.documentElement;
@@ -30,7 +30,7 @@ const beside = matchMedia("(orientation: landscape) and (min-width: 1000px), (or
 const wordLight = createWordLight(
   layers.map((layer, step) => [...(layer === 2 ? phases[step - PHASE_START] : chapters[layer]).querySelectorAll("p")]),
 );
-const reading = createReading(stops.length);
+const reading = createReading(stops.map((stop) => Number(stop.dataset.words)));
 
 let paused = reduced.matches;
 let selectedWork = 0;
@@ -168,10 +168,12 @@ function frame(now) {
   if (document.hidden || !regions.length || experience.getBoundingClientRect().bottom <= 0) return;
   if (now - lastDraw < (view?.software ? 33 : 14)) return;
   const dt = lastDraw ? Math.min((now - lastDraw) / 1000, 0.065) : 0.016;
+  // The words keep their pace in seconds also where the scene draws slowly.
+  const sinceLast = lastDraw ? Math.min((now - lastDraw) / 1000, 0.25) : 0;
   lastDraw = now;
   const target = scrollSteps();
   // Paused or with reduced motion there is no travel: each step is a still picture.
-  if (paused) position = Math.round(travel(target));
+  if (paused) position = Math.round(reading.travel(target));
   else if (reduced.matches || position < 0) {
     // Opened halfway (a reload, or back from the case): the text on screen is already read.
     if (position < 0) reading.update(target, { lit: true });
@@ -184,11 +186,11 @@ function frame(now) {
     reading.update(position, { jump });
     jump = -1;
   }
-  wordLight.paint(reading.update(position, { jump, lit: paused || reduced.matches || byKeyboard }));
+  wordLight.paint(reading.update(position, { dt: sinceLast, jump, lit: paused || reduced.matches || byKeyboard }));
   if (paused && key === drawn) return;
   drawn = key;
 
-  const p = travel(position);
+  const p = reading.travel(position);
   const layer = layers[Math.round(p)];
   if (layer !== active) changeActive(layer);
   placeText(p, position);

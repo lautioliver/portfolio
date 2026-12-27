@@ -1,6 +1,7 @@
 ---
 import "../styles/control-loop.css";
 import KeyText from "./KeyText.astro";
+import { END_HOLD, scrollFor } from "../experience/reading.js";
 import { HERO, SITE_NAME, EMAIL, GITHUB, ui, type Locale } from "../i18n";
 
 interface Props {
@@ -26,6 +27,9 @@ const phases = [
 ];
 const anchors = ["identity", "approach", "case", "barrilete", "about"];
 const steps = [0, 1, 2, 2, 2, 3, 4];
+// Each step takes the scroll its text needs to light up (reading.js); the first layer has no such text.
+const words = ["", t.intro[1], ...phases.map(([, text]) => text), t.intro[2], `${t.intro[0]} ${t.intro[3]}`].map((text) => text.match(/\S+/g)?.length ?? 0);
+const scrolls = steps.map((_, i) => (i < steps.length - 1 ? scrollFor(words[i + 1]) : 100 + END_HOLD));
 ---
 <div class="journey" data-control-loop>
   <!-- Lays out the pinned scene before the first paint. It goes back to the plain page if the script does not arrive. -->
@@ -99,7 +103,7 @@ const steps = [0, 1, 2, 2, 2, 3, 4];
     <div class="scene-hint" id="hint" aria-hidden="true"><span class="mouse-icon"></span><span>{l("Scroll into the nucleus", "Desplazá para entrar al núcleo")}</span></div>
   </div>
   <div class="scroll-track" aria-hidden="true">
-    {steps.map((layer) => <div class="scroll-stop" data-layer={String(layer)} data-anchor={`cl-${anchors[layer]}`}></div>)}
+    {steps.map((layer, i) => <div class="scroll-stop" style={`--scroll:${scrolls[i].toFixed(2)}`} data-words={String(words[i])} data-layer={String(layer)} data-anchor={`cl-${anchors[layer]}`}></div>)}
   </div>
 </div>
 <script>
