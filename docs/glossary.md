@@ -10,10 +10,10 @@
 | topic | What a note is about; one per note, from a closed list | `topic`, `topics` |
 | draft | An entry that is written but must not be built or listed | `draft`, `published` |
 | locale | The language of a page: `en` (at `/`) or `es` (at `/es/`) | `Locale` |
-| layer | One of the five stages of the Control Loop experience, linked to one part of the profile | `data-chapter`, `data-layer` |
-| step | A scroll position of the Control Loop; every layer has one, the case has three | `scroll-stop`, `data-phase` |
-| key phrase | The words of a layer's text that stay in the accent colour | `keyPhrases` |
-| kite | The object of the Control Loop scene ("barrilete"), assembled layer by layer | `kiteParts` |
+| key phrase | The words of the "My approach" text of the home that have the accent colour | `keyPhrase` |
+| area | What a case is about, in the home: "Security", "Business rules" | `area` in `caseExtras` |
+| diagram | The small drawing of a case in the home: one or two things that lead to another | `Diagram`, `CaseDiagram.astro` |
+| kite | The picture of Barrilete ("barrilete" is a kite), in the home and in the 404 page | `src/assets/lost-kite/` |
 | lost kite | The page of any unknown address: a message, the kite that got away and one link home | `lost`, `src/pages/404.astro` |
 | encargado | The Orca bot of a project that proposes which issues to launch and, with the person's "yes", starts Orca workers that follow `implement-issue` and `review-pr` in the kit's worktrees (ADR-009) | skill `encargado`, bot «Encargado <project>» |
 

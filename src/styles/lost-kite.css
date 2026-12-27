@@ -1,9 +1,9 @@
 /* The 404 page: a message, the kite that drifts away and the link home, with the cut string. The kite
-   is two stills of the home's 3D scene (docs/architecture.md); everything stops within 5 seconds. */
+   is two pictures that the home shows too (docs/architecture.md); everything stops within 5 seconds. */
 .lost { --bg: #0a0c10; --ink: #e7e7e3; padding: 0; background: radial-gradient(ellipse at 50% 46%, #21262e 0%, #12171e 34%, #0a0c10 74%) no-repeat; }
 .lost main { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: clamp(12px, 3svh, 28px); min-height: max(100vh, 340px); min-height: max(100svh, 340px); padding: clamp(24px, 7svh, 64px) 20px clamp(28px, 8svh, 72px); overflow: clip; outline: none; }
 .lost main::before { content: ""; position: absolute; inset: 0; opacity: .14; background-image: linear-gradient(#7e839513 1px, transparent 1px), linear-gradient(90deg, #7e839513 1px, transparent 1px); background-size: 50px 50px; mask-image: radial-gradient(ellipse 70% 70% at 50% 46%, black 30%, transparent 90%); pointer-events: none; }
-.lost h1 { position: relative; z-index: 2; margin: 0; font-size: clamp(32px, 5.4vw, 68px); font-weight: 650; letter-spacing: -.045em; line-height: 1.06; text-align: center; text-wrap: balance; }
+.lost h1 { position: relative; z-index: 2; margin: 0; font-size: clamp(32px, 5.4vw, 68px); font-weight: 650; letter-spacing: -.03em; line-height: 1.06; text-align: center; text-wrap: balance; }
 
 .kite { height: 100%; aspect-ratio: 900 / 1100; max-width: 100%; min-height: 0; pointer-events: none; }
 .kite-body { position: relative; height: 100%; }

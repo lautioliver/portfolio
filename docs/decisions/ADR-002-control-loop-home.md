@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-26)
+Superseded by [ADR-005](ADR-005-editorial-home.md) (2026-12-27). Accepted on 2026-12-26.
 
 Origin: [issue #3](https://github.com/lautioliver/portfolio/issues/3) and the owner's explicit approval of Three.js, scroll animation and the public portrait.
 

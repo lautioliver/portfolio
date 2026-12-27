@@ -10,7 +10,7 @@ How it is built today: `docs/architecture.md`. Decisions that are hard to revert
 
 ## Stack and commands
 
-Static site: Astro with TypeScript, plain CSS, Markdown content collections. No database; the only server code is the page of unknown addresses, through the Amplify adapter (ADR-003). Client-side JavaScript is permitted only for the progressive Control Loop home experience, with Three.js (ADR-002), and for the string of the 404 page. Node 22.23.4 or later, npm.
+Static site: Astro with TypeScript, plain CSS, Markdown content collections. No database; the only server code is the page of unknown addresses, through the Amplify adapter (ADR-003). Client-side JavaScript is permitted only for the string of the 404 page (ADR-005). Node 22.23.4 or later, npm.
 
 ```bash
 npm ci            # install from the lockfile
@@ -25,11 +25,11 @@ CI (`.github/workflows/ci.yml`) runs `ci`, `check`, `test` and `build` on pull r
 ## Code conventions
 
 - **Copy belongs to the owner.** The Spanish texts are approved: use them verbatim. Do not write new copy, metrics or experience; agents add UI labels only, and a translation needs the owner's read before it is treated as approved.
-- **Two licenses:** the code is MIT (`LICENSE`); the texts in `src/content/` and the site copy are all rights reserved. The professional portrait and the logo (symbol, icons and optical variant) are all rights reserved. Fonts and Three.js keep their own licenses.
+- **Two licenses:** the code is MIT (`LICENSE`); the texts in `src/content/` and the site copy are all rights reserved. The professional portrait and the logo (symbol, icons and optical variant) are all rights reserved. Fonts keep their own license.
 - **Case studies stay anonymous:** no client or company name, payment provider, dates, PR numbers or code, in the page, the repo, commits or PRs. Exception: the owner's own public projects may be named.
 - **Drafts never ship.** `draft: true` entries are left out of pages, home, sitemap and RSS; read content only through `src/lib/content.ts`.
 - **Every page exists in both languages,** with the same `key`; canonical, hreflang and Open Graph come from `src/layouts/Base.astro`. UI labels live in `src/i18n.ts`.
-- **Dark mode only,** no theme switch, no analytics, no scroll animations outside the approved Control Loop home experience (ADR-002). Target WCAG 2.2 AA.
+- **Dark mode only,** no theme switch, no analytics, no scroll animations (ADR-005). Target WCAG 2.2 AA.
 
 **Always** (a rule of the kit, it stays when the TODO above is filled in):
 - Domain terms: use the words of `docs/glossary.md` in code, issues and PRs. A dependency between contexts that is not in the table of `docs/contexts.md` needs an ADR; while that table is still `TODO` there is nothing to check. While the glossary is still `TODO`, propose the terms in the PR that introduces them instead of blocking (`docs/decisions/kit/ADR-003-minimal-ddd-glossary-and-contexts.md`).

@@ -5,10 +5,9 @@ Personal site of Lautaro Oliver. Work in progress.
 ## License
 
 - **Code:** [MIT](LICENSE).
-- **Texts:** all rights reserved, not covered by the MIT license. That is everything written in [`src/content/`](src/content/LICENSE.md), the site copy in `src/i18n.ts` (hero, intro and Barrilete summary) and the same words where they appear in `public/og.png`.
+- **Texts:** all rights reserved, not covered by the MIT license. That is everything written in [`src/content/`](src/content/LICENSE.md), the site copy in `src/i18n.ts` (hero and intro) and the same words where they appear in `public/og.png`.
 - **Portrait:** `public/control-loop/lauti-portrait.webp` is all rights reserved, excluded from the MIT license.
-- **Logo:** the Control Loop symbol, wherever it appears, is all rights reserved, excluded from the MIT license. That includes its drawing in `src/layouts/Base.astro`, the icons `public/favicon.svg`, `public/favicon.ico` and `public/apple-touch-icon.png`, and the optical variant used in the favicon.
-- **Three.js:** MIT, distributed with its package license.
+- **Logo:** the Control Loop symbol, wherever it appears, is all rights reserved, excluded from the MIT license. That includes its drawing in `src/components/Logo.astro`, the icons `public/favicon.svg`, `public/favicon.ico` and `public/apple-touch-icon.png`, and the optical variant used in the favicon.
 - **Fonts:** Geist and Geist Mono keep their own license, the [SIL Open Font License 1.1](https://openfontlicense.org/), shipped with the `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` packages.
 
 ## Development

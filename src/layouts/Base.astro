@@ -4,6 +4,7 @@
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
 import "../styles/global.css";
+import Logo from "../components/Logo.astro";
 import { EMAIL, GITHUB, HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
 import type { Alternates } from "../lib/content";
 
@@ -14,13 +15,12 @@ interface Props {
   /** The page in each language it exists in. A page without it (404) is not indexed. */
   alternates?: Alternates;
   type?: "website" | "article";
-  controlLoop?: boolean;
   /** Only the content: no menu and no footer. */
   bare?: boolean;
   bodyClass?: string;
 }
 
-const { locale, title, description, alternates, type = "website", controlLoop = false, bare = false, bodyClass } = Astro.props;
+const { locale, title, description, alternates, type = "website", bare = false, bodyClass } = Astro.props;
 const t = ui[locale];
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const path = alternates?.[locale];
@@ -79,23 +79,18 @@ const website = path === "/" && JSON.stringify({
     <link rel="icon" href={`/favicon.svg${icons}`} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={`/apple-touch-icon.png${icons}`} />
   </head>
-  <body class:list={[controlLoop && "control-loop-home", bodyClass]}>
+  <body class={bodyClass}>
     {!bare && (<>
     <a class="skip" href="#content">{t.skip}</a>
-    <header class:list={[controlLoop && "header"]}>
+    <header>
       <a class="name" href={t.home}>
-        {/* The logo. The favicon uses a heavier drawing of it, to read at 16 px. */}
-        <svg viewBox="0 0 120 120" width="24" height="24" aria-hidden="true">
-          <path d="M21 15 V60 A39 39 0 1 0 40.5 26.225" stroke="#e7e7e3" stroke-width="7" stroke-linecap="round" fill="none"/>
-          <rect x="45" y="45" width="30" height="30" rx="1.5" transform="rotate(45 60 60)" stroke="#f3a573" stroke-width="5" fill="none"/>
-          <circle cx="21" cy="15" r="5" fill="#f3a573"/>
-        </svg>
+        <Logo />
         {SITE_NAME}
       </a>
       <nav aria-label={t.navigation}>
         <a href={`${t.home}#${t.workId}`}>{t.work}</a>
         <a href={t.engineeringPath} aria-current={path === t.engineeringPath ? "page" : undefined}>{t.engineering}</a>
-        <a href={`#${t.contactId}`}>{t.contact}</a>
+        <a class="pill" href={`#${t.contactId}`}>{t.contact}</a>
         {
           others.map((other) => (
             <a href={alternates?.[other] ?? ui[other].home} hreflang={other} lang={other}>
@@ -104,7 +99,6 @@ const website = path === "/" && JSON.stringify({
           ))
         }
       </nav>
-      {controlLoop && <button id="pause" type="button" aria-pressed="false" aria-label={locale === "es" ? "Pausar movimiento" : "Pause motion"}><i aria-hidden="true"></i><span>{locale === "es" ? "Pausar" : "Pause"}</span></button>}
     </header>
     </>)}
     <main id="content" tabindex="-1">
@@ -112,7 +106,8 @@ const website = path === "/" && JSON.stringify({
     </main>
     {!bare && (
     <footer id={t.contactId}>
-      <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+      <p>{t.contact}</p>
+      <a class="email" href={`mailto:${EMAIL}`}>{EMAIL}</a>
       <a href={GITHUB}>GitHub</a>
     </footer>
     )}

@@ -1,8 +1,13 @@
 ---
+import kite from "../assets/lost-kite/kite.webp";
+import tail from "../assets/lost-kite/tail.webp";
 import Base from "../layouts/Base.astro";
-import ControlLoop from "./ControlLoop.astro";
-import { HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
+import CaseDiagram from "./CaseDiagram.astro";
+import Logo from "./Logo.astro";
+import PieceMeta from "./PieceMeta.astro";
+import { HERO, PLACE, SITE_NAME, SKILLS, caseExtras, locales, ui, type Locale } from "../i18n";
 import { publishedIn } from "../lib/content";
+import "../styles/home.css";
 
 interface Props {
   locale: Locale;
@@ -10,55 +15,89 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = ui[locale];
+const [who, approach, practice, writing] = t.intro;
+const [beforeKey, afterKey] = approach.split(t.keyPhrase);
 const cases = await publishedIn("cases", locale);
-const paymentCase = cases.find(({ entry }) => entry.data.key === "valid-payment");
 const notes = await publishedIn("notes", locale);
 const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
 ---
 
-<Base locale={locale} title={SITE_NAME} description={t.intro[0]} alternates={alternates} controlLoop={Boolean(paymentCase)}>
-  {paymentCase ? (
-    <ControlLoop locale={locale} caseSummary={paymentCase.entry.data.summary} casePath={paymentCase.path} />
-  ) : (<>
-  <h1 lang="en">{HERO.map((line) => <><span>{line}</span>{" "}</>)}</h1>
-  <div class="about">{t.intro.map((paragraph) => <p>{paragraph}</p>)}</div>
-  </>)}
-  <div class="editorial-content">
-  <section class="section" id={t.workId} aria-labelledby={`${t.workId}-heading`}>
-    <h2 id={`${t.workId}-heading`}>{t.work}</h2>
+<Base locale={locale} title={SITE_NAME} description={who} alternates={alternates}>
+  <div class="hero">
     <div>
-      {
-        cases.map(({ entry, path }) => (
-          <article>
-            <h3><a href={path}>{entry.data.title}</a></h3>
-            <p>{entry.data.summary}</p>
-          </article>
-        ))
-      }
-      <article>
-        <h3><a href={t.barrilete.url}>Barrilete</a></h3>
-        <p>{t.barrilete.summary}</p>
-      </article>
+      <p class="place">{PLACE}</p>
+      <h1 class="display">{SITE_NAME.split(" ").map((word) => <><span>{word}</span>{" "}</>)}</h1>
+      <p class="claim" lang="en">{HERO.map((line) => <><span>{line}</span>{" "}</>)}</p>
+      <p class="who">{who}</p>
+    </div>
+    <div class="portrait">
+      <div class="photo"><img src="/control-loop/lauti-portrait.webp" alt={t.portrait} width="1254" height="1254" fetchpriority="high" /></div>
+      <span class="seal"><Logo /></span>
+    </div>
+  </div>
+
+  <section class="approach" aria-labelledby="approach-heading">
+    <h2 id="approach-heading">{t.approach}</h2>
+    <p>{beforeKey}<mark>{t.keyPhrase}</mark>{afterKey}</p>
+  </section>
+
+  <section class="feature" id={t.workId} aria-labelledby={`${t.workId}-heading`}>
+    <div>
+      <p class="kind">{t.barrilete.kind}</p>
+      <h2 class="display" id={`${t.workId}-heading`}>Barrilete</h2>
+      <p>{practice}</p>
+      <div class="links">
+        <a href={t.barrilete.url}>{t.barrilete.visit}</a>
+        <a href={SKILLS}>{t.barrilete.skills}</a>
+      </div>
+    </div>
+    <div class="flight">
+      <img src={tail.src} width={tail.width} height={tail.height} alt="" loading="lazy" />
+      <img src={kite.src} width={kite.width} height={kite.height} alt="" loading="lazy" />
+      <ol>{t.barrilete.steps.map((step, i) => <li class={i === 2 ? "on" : undefined}>{step}</li>)}</ol>
     </div>
   </section>
+
+  <section class="cases" id={t.engineeringId} aria-labelledby={`${t.engineeringId}-heading`}>
+    <div class="head">
+      <h2 class="display" id={`${t.engineeringId}-heading`}>{t.engineering}</h2>
+      <p>{writing}</p>
+    </div>
+    {
+      cases.map(({ entry, path }) => {
+        const { area, diagram } = caseExtras[entry.data.key]?.[locale] ?? {};
+        return (
+          <article class:list={[!diagram && "plain"]}>
+            <div class="title">
+              <p class="kind">{[t.cases.one, area].filter(Boolean).join(" · ")}</p>
+              <h3><a href={path}>{entry.data.title}</a></h3>
+            </div>
+            {diagram && <CaseDiagram {...diagram} />}
+            <div class="text">
+              <p class="summary">{entry.data.summary}</p>
+              <span class="read" aria-hidden="true">{t.readCase}</span>
+            </div>
+          </article>
+        );
+      })
+    }
+  </section>
+
   {
     notes.length > 0 && (
       <section class="section" id={t.notesId} aria-labelledby={`${t.notesId}-heading`}>
-        <h2 id={`${t.notesId}-heading`}>{t.notes}</h2>
+        <h2 id={`${t.notesId}-heading`}>{t.articles.title}</h2>
         <div>
-          {notes.map(({ entry, path }) => (
+          {notes.map((piece) => (
             <article>
-              <h3><a href={path}>{entry.data.title}</a></h3>
-              <p>{entry.data.summary}</p>
+              <PieceMeta piece={piece} />
+              <h3><a href={piece.path}>{piece.entry.data.title}</a></h3>
+              <p>{piece.entry.data.summary}</p>
             </article>
           ))}
         </div>
       </section>
     )
   }
-  <section class="section" id={t.engineeringId} aria-labelledby={`${t.engineeringId}-heading`}>
-    <h2 id={`${t.engineeringId}-heading`}>{t.engineering}</h2>
-    <p class="more"><a href={t.engineeringPath}>{t.allPieces}</a></p>
-  </section>
-  </div>
+  <p class="all"><a href={t.engineeringPath}>{t.allPieces}</a></p>
 </Base>
