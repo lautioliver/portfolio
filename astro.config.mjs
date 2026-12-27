@@ -4,7 +4,7 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
   adapter: amplify(),
   site: "https://lautioliver.com",
-  trailingSlash: "always",
+  trailingSlash: "ignore",
   devToolbar: { enabled: false },
   build: { inlineStylesheets: "never" },
   markdown: { shikiConfig: { theme: "github-dark-high-contrast" } },
