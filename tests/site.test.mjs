@@ -792,3 +792,57 @@ test("only the home and the 404 page have scripts", () => {
   assert.ok(pages(published).length > 40);
   for (const page of pages(published).filter((file) => !HOMES.includes(file))) assert.doesNotMatch(read(published, page), /<script/, page);
 });
+
+/** The text of every JSON-LD block of a page. */
+const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+
+test("the home at / tells search engines the name of the site, once", () => {
+  for (const out of [dist, published, withoutNotes]) {
+    const blocks = jsonLd(read(out, "index.html"));
+    assert.equal(blocks.length, 1);
+    assert.deepEqual(JSON.parse(blocks[0]), {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Lautaro Oliver",
+      alternateName: ["Lauti Oliver", "lautioliver.com"],
+      url: `${SITE}/`,
+    });
+  }
+});
+
+test("no other page carries structured data, the 404 page included", async () => {
+  for (const out of [dist, published, withoutNotes]) {
+    const others = pages(out).filter((page) => page !== "index.html");
+    assert.ok(others.includes("es/index.html"));
+    for (const page of others) assert.doesNotMatch(read(out, page), /application\/ld\+json/, page);
+  }
+  const server = await serve(dist);
+  try {
+    for (const path of ["/zz", "/es/zz"]) {
+      const response = await server.get(path);
+      assert.equal(response.status, 404, path);
+      assert.doesNotMatch(await response.text(), /application\/ld\+json/, path);
+    }
+  } finally {
+    server.stop();
+  }
+});
+
+test("the site name block takes its name and address from the constants, and cannot close its script", () => {
+  const change = (path, from, to) => {
+    const text = readFileSync(join(ROOT, path), "utf8");
+    assert.ok(text.includes(from), `${path} no longer has ${from}`);
+    return text.replace(from, to);
+  };
+  const name = "Zz </script><b>";
+  const out = build({
+    "src/i18n.ts": change("src/i18n.ts", 'SITE_NAME = "Lautaro Oliver"', `SITE_NAME = "${name}"`),
+    "astro.config.mjs": change("astro.config.mjs", `site: "${SITE}"`, 'site: "https://example.test"'),
+  });
+  const blocks = jsonLd(read(out, "index.html"));
+  assert.equal(blocks.length, 1);
+  const block = JSON.parse(blocks[0]);
+  assert.equal(block.name, name);
+  assert.equal(block.url, "https://example.test/");
+  assert.doesNotMatch(blocks[0], /</);
+});
