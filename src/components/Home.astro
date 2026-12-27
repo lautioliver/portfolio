@@ -5,7 +5,7 @@ import Base from "../layouts/Base.astro";
 import CaseDiagram from "./CaseDiagram.astro";
 import Logo from "./Logo.astro";
 import PieceMeta from "./PieceMeta.astro";
-import { HERO, PLACE, SITE_NAME, SKILLS, caseExtras, locales, ui, type Locale } from "../i18n";
+import { HERO, PLACE, PRODUCTS, SITE_NAME, SKILLS, caseExtras, locales, ui, type Locale } from "../i18n";
 import { publishedIn } from "../lib/content";
 import "../styles/home.css";
 
@@ -17,6 +17,8 @@ const { locale } = Astro.props;
 const t = ui[locale];
 const [who, approach, practice, writing] = t.intro;
 const [beforeKey, afterKey] = approach.split(t.keyPhrase);
+// The names are an odd item of the list: `split` keeps what the group matches.
+const practiceParts = practice.split(new RegExp(`(${Object.keys(PRODUCTS).join("|")})`));
 const cases = await publishedIn("cases", locale);
 const notes = await publishedIn("notes", locale);
 const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
@@ -45,7 +47,7 @@ const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
     <div>
       <p class="kind">{t.barrilete.kind}</p>
       <h2 class="display" id={`${t.workId}-heading`}>Barrilete</h2>
-      <p>{practice}</p>
+      <p>{practiceParts.map((part) => (PRODUCTS[part] ? <a href={PRODUCTS[part]}>{part}</a> : part))}</p>
       <div class="links">
         <a href={t.barrilete.url}>{t.barrilete.visit}</a>
         <a href={SKILLS}>{t.barrilete.skills}</a>

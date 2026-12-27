@@ -1,0 +1,138 @@
+/* The drawing inside a case. Before and after, side by side where there is room for both and one over the other where not. */
+.prose figure {
+  container-type: inline-size;
+  margin: 32px 0 0;
+}
+
+.drawing {
+  --between: 10px;
+  display: grid;
+  gap: 14px;
+}
+
+.panel {
+  padding: 16px 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: linear-gradient(130deg, var(--panel), #151716);
+}
+
+.prose .panel .kind {
+  margin: 0 0 14px;
+}
+
+.row,
+.arrows {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--between);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 6px;
+  border: 1px solid #7e8074;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.box span {
+  margin-bottom: 4px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.box.key {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.box.key span {
+  font-weight: 400;
+}
+
+/* The lines between two rows: straight down, or half the way to open into two or to join in one. */
+.arrows {
+  position: relative;
+  height: 24px;
+  --wire: 1px solid var(--accent);
+}
+
+.arrows i {
+  position: relative;
+  justify-self: center;
+  border-left: var(--wire);
+  margin-bottom: 3px;
+}
+
+.arrows i::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--accent);
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.fork,
+.join {
+  height: 34px;
+  padding-top: 15px;
+}
+
+/* From the middle of one box to the middle of the other. */
+.fork::after,
+.join::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc((100% - var(--between)) / 4) auto;
+  height: 15px;
+  border: var(--wire);
+  border-top: 0;
+}
+
+.fork::after {
+  border-inline: 0;
+}
+
+.fork::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 15px;
+  border-left: var(--wire);
+}
+
+.prose figcaption {
+  margin-top: 12px;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Out of sight, but read aloud. */
+.prose .equivalent {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@container (min-width: 540px) {
+  .drawing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -261,6 +261,18 @@
   line-height: 1.5;
 }
 
+/* On copper a link keeps the colour of the text: the underline tells it apart. */
+.feature p a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.feature a:hover {
+  color: inherit;
+  text-decoration-thickness: 2px;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -274,11 +286,6 @@
 .links a {
   text-decoration: underline;
   text-underline-offset: 5px;
-}
-
-.links a:hover {
-  color: inherit;
-  text-decoration-thickness: 2px;
 }
 
 .links a:first-child {
@@ -295,6 +302,11 @@
 
 .feature a:focus-visible {
   outline-color: var(--on-copper);
+}
+
+/* Inside a line of text the frame stays clear of the words beside it. */
+.feature p a:focus-visible {
+  outline-offset: 1px;
 }
 
 .flight {
