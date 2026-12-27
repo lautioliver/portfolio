@@ -39,9 +39,14 @@ let view = null;
 let stopped = false;
 /** Scroll position, smoothed, in steps. */
 let position = -1;
-/** The step a menu button or a link is going to, and whether the last scroll came from the keyboard. */
-let jump = -1;
-let byKeyboard = false;
+/** Whether the words follow the scroll (wheel, touch) or the reader jumps (menu, link, keyboard, reload). */
+let follow = false;
+/** Where the last frame was going, and for how long it has not changed, in seconds. */
+let lastTarget = -1;
+let still = 0;
+/** Without a change for this long, the scroll has ended; between two layers it may be only a pause. */
+const SCROLL_END = 0.1;
+const SCROLL_PAUSE = 0.6;
 let elapsed = 0;
 let lastDraw = 0;
 let drawn = "";
@@ -59,7 +64,7 @@ const text = {
 };
 
 function goToStep(step, instant = paused || reduced.matches) {
-  jump = step;
+  follow = false;
   const top = stops[step].getBoundingClientRect().top + window.scrollY;
   window.scrollTo({ top, behavior: instant ? "instant" : "smooth" });
 }
@@ -174,19 +179,16 @@ function frame(now) {
   const target = scrollSteps();
   // Paused or with reduced motion there is no travel: each step is a still picture.
   if (paused) position = Math.round(reading.travel(target));
-  else if (reduced.matches || position < 0) {
-    // Opened halfway (a reload, or back from the case): the text on screen is already read.
-    if (position < 0) reading.update(target, { lit: true });
-    position = target;
-  }
+  else if (reduced.matches || position < 0) position = target;
   else position = Math.abs(position - target) < 0.0005 ? target : lerp(position, target, 1 - Math.exp(-dt * 10));
   if (!paused) elapsed += dt;
   const key = [position, selectedWork, layoutVersion, Boolean(view)].join();
-  if (jump >= 0 && Math.abs(position - jump) < 0.005) {
-    reading.update(position, { jump });
-    jump = -1;
-  }
-  wordLight.paint(reading.update(position, { dt: sinceLast, jump, lit: paused || reduced.matches || byKeyboard }));
+  still = target === lastTarget ? still + sinceLast : 0;
+  lastTarget = target;
+  // The scene settles before the smoothed position does.
+  const going = reading.travel(target);
+  const rest = still >= (Number.isInteger(going) ? SCROLL_END : SCROLL_PAUSE) && Math.abs(reading.travel(position) - going) < 0.01;
+  wordLight.paint(reading.update(position, { dt: sinceLast, lit: paused || reduced.matches, follow, rest }));
   if (paused && key === drawn) return;
   drawn = key;
 
@@ -253,14 +255,11 @@ experience.querySelectorAll('a[href^="#cl-"]').forEach((link) =>
     goToStep(stops.findIndex((stop) => `#${stop.dataset.anchor}` === link.getAttribute("href")));
   }),
 );
-// Whoever moves with the keyboard jumps from place to place: the text on screen is complete.
-addEventListener("keydown", () => (byKeyboard = true));
-for (const gesture of ["wheel", "touchmove"]) {
-  addEventListener(gesture, () => {
-    byKeyboard = false;
-    jump = -1;
-  }, { passive: true });
-}
+const SCROLL_KEYS = ["PageDown", "PageUp", " ", "ArrowDown", "ArrowUp", "Home", "End"];
+addEventListener("keydown", ({ key }) => {
+  if (SCROLL_KEYS.includes(key)) follow = false;
+});
+for (const gesture of ["wheel", "touchmove"]) addEventListener(gesture, () => (follow = true), { passive: true });
 /** A link from elsewhere to one layer, such as /#cl-barrilete. */
 function goToHash() {
   const step = stops.findIndex((stop) => `#${stop.dataset.anchor}` === location.hash);
