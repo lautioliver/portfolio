@@ -57,5 +57,9 @@ const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].home]));
       </section>
     )
   }
+  <section class="section" id={t.engineeringId} aria-labelledby={`${t.engineeringId}-heading`}>
+    <h2 id={`${t.engineeringId}-heading`}>{t.engineering}</h2>
+    <p class="more"><a href={t.engineeringPath}>{t.allPieces}</a></p>
+  </section>
   </div>
 </Base>

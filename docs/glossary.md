@@ -6,6 +6,8 @@
 |---|---|---|
 | case | A written account of one piece of work, without naming the client | `cases` collection |
 | note | A short article of the owner's | `notes` collection |
+| engineering section | The page that lists every published note, as "technical articles", and every case | `Engineering.astro`, `engineeringPath` |
+| topic | What a note is about; one per note, from a closed list | `topic`, `topics` |
 | draft | An entry that is written but must not be built or listed | `draft`, `published` |
 | locale | The language of a page: `en` (at `/`) or `es` (at `/es/`) | `Locale` |
 | layer | One of the five stages of the Control Loop experience, linked to one part of the profile | `data-chapter`, `data-layer` |

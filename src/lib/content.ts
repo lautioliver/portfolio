@@ -34,11 +34,22 @@ export async function publishedIn(kind: Kind, locale: Locale): Promise<Piece[]> 
   return (await published(kind)).filter((piece) => piece.locale === locale).sort((a, b) => time(b) - time(a));
 }
 
+/** Minutes to read a piece at 200 words per minute. A case also shows its summary, in the card. */
+export function readingMinutes({ entry }: Piece): number {
+  const text = `${entry.collection === "cases" ? entry.data.summary : ""} ${entry.body ?? ""}`;
+  // A word has a letter or a number: Markdown marks and loose dashes do not count.
+  const words = text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  return Math.max(1, Math.ceil(words / 200));
+}
+
 /** Every indexable page, with its translations. */
 export async function sitePages(): Promise<{ path: string; alternates: Alternates }[]> {
-  const home: Alternates = Object.fromEntries(locales.map((locale) => [locale, ui[locale].home]));
   const pieces = [...(await published("cases")), ...(await published("notes"))];
-  return [...locales.map((locale) => ({ path: ui[locale].home, alternates: home })), ...pieces];
+  const single = (["home", "engineeringPath"] as const).flatMap((page) => {
+    const alternates: Alternates = Object.fromEntries(locales.map((locale) => [locale, ui[locale][page]]));
+    return locales.map((locale) => ({ path: ui[locale][page], alternates }));
+  });
+  return [...single, ...pieces];
 }
 
 export async function paths(kind: Kind, locale: Locale) {

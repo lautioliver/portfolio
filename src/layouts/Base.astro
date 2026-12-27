@@ -28,6 +28,8 @@ const path = alternates?.[locale];
 const others = locales.filter((other) => other !== locale);
 // public/og.png shows the logo, the name and the hero, in English on every page.
 const image = absolute("/og.png");
+// Browsers keep an icon for a long time: whoever changes one bumps this, so that returning visitors get it.
+const icons = "?v=2";
 const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
 ---
 
@@ -65,9 +67,9 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
       )
     }
     <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href={t.feed} />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href={`/favicon.ico${icons}`} sizes="32x32" />
+    <link rel="icon" href={`/favicon.svg${icons}`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`/apple-touch-icon.png${icons}`} />
   </head>
   <body class:list={[controlLoop && "control-loop-home", bodyClass]}>
     {!bare && (<>
@@ -84,6 +86,7 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
       </a>
       <nav aria-label={t.navigation}>
         <a href={`${t.home}#${t.workId}`}>{t.work}</a>
+        <a href={t.engineeringPath} aria-current={path === t.engineeringPath ? "page" : undefined}>{t.engineering}</a>
         {hasNotes && <a href={`${t.home}#${t.notesId}`}>{t.notes}</a>}
         <a href={`#${t.contactId}`}>{t.contact}</a>
         {

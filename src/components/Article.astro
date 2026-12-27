@@ -1,23 +1,43 @@
 ---
 import { render } from "astro:content";
 import Base from "../layouts/Base.astro";
-import { SITE_NAME } from "../i18n";
+import PieceMeta from "./PieceMeta.astro";
+import { SITE_NAME, ui } from "../i18n";
 import { publishedIn, type Piece } from "../lib/content";
 
 interface Props {
   piece: Piece;
 }
 
-const { entry, locale, alternates } = Astro.props.piece;
-const { Content } = await render(entry);
+const { piece } = Astro.props;
+const { entry, locale, alternates } = piece;
+const t = ui[locale];
+const { Content, headings } = await render(entry);
 const hasNotes = (await publishedIn("notes", locale)).length > 0;
-const date = "date" in entry.data ? entry.data.date : undefined;
+// With fewer headings than this, a table of contents is longer than the help it gives.
+const sections = headings.filter(({ depth }) => depth === 2);
+const hasContents = sections.length >= 3;
 ---
 
 <Base locale={locale} title={`${entry.data.title} — ${SITE_NAME}`} description={entry.data.summary} alternates={alternates} type="article" hasNotes={hasNotes}>
   <article class="article">
+    <a class="back" href={t.engineeringPath}><span aria-hidden="true">← </span>{t.engineering}</a>
     <h1>{entry.data.title}</h1>
-    {date && <p class="date"><time datetime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" })}</time></p>}
-    <div class="prose"><Content /></div>
+    <PieceMeta piece={piece} kind />
+    <div class="reading">
+      {entry.collection === "cases" && (
+        <aside class="card" aria-labelledby="card-heading">
+          <p id="card-heading">{t.inShort}</p>
+          <p>{entry.data.summary}</p>
+        </aside>
+      )}
+      {hasContents && (
+        <nav class="toc" aria-labelledby="toc-heading">
+          <p id="toc-heading">{t.contents}</p>
+          <ol>{sections.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ol>
+        </nav>
+      )}
+      <div class="prose"><Content /></div>
+    </div>
   </article>
 </Base>

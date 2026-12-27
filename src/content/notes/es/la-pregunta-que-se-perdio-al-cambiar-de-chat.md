@@ -3,6 +3,7 @@ title: "La pregunta que se perdió al cambiar de chat"
 summary: "Cambiamos el chat de un agente por uno limpio. El trabajo pasó entero, menos una pregunta que nadie iba a contestar."
 key: "lost-question"
 date: 2026-12-26
+topic: agents
 ---
 
 El contexto de un agente se llena. Cuando eso pasa, lo más simple es empezar un chat limpio. El problema es lo que queda en el viejo.

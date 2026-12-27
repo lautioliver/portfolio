@@ -609,7 +609,7 @@ const ENGINEERING = {
     headings: ["Contexto", "Problema", "Por qué pasaba", "Decisión", "Resultado", "Lo que no sé", "Qué aprendí"],
   },
 };
-const textOf = (html) => html.replace(/<[^>]*>/g, " ").replaceAll("&#39;", "'").replace(/\s+/g, " ").trim();
+const textOf = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;|’/g, "'").replace(/\s+/g, " ").trim();
 /** An element of a page by its tag and one attribute, up to its first closing tag; empty if it is not there. */
 const element = (html, tag, attribute) => html.match(new RegExp(`<${tag}\\b[^>]*${attribute}[^>]*>[\\s\\S]*?</${tag}>`))?.[0] ?? "";
 /** The section page of a language; it fails here, and not when reading it, while the page does not exist. */
@@ -672,7 +672,7 @@ test("each article and case says its kind and its data, and links back to the se
       const main = element(read(dist, fileFor(path)), "main", "");
       const back = element(main, "a", 'class="back"');
       assert.ok(back, `${path}: back link`);
-      assert.deepEqual([tags(back, "a")[0].href, textOf(back)], [t.path, t.title], path);
+      assert.deepEqual([tags(back, "a")[0].href, textOf(back)], [t.path, `← ${t.title}`], path);
       assert.equal(textOf(element(main, "p", 'class="meta"')), meta, path);
     }
   }
@@ -711,7 +711,7 @@ test("the card of a case shows its summary, which the page says only once", () =
 });
 
 test("a published note without a topic, or with one that has no name, fails the build", () => {
-  for (const [topic, message] of [["", /A published note needs a topic/], ["topic: nothing\n", /expected one of "agents"/i]]) {
+  for (const [topic, message] of [["", /A published note needs a topic/], ["topic: nothing\n", /topic: Invalid .*"agents"/]]) {
     const note = fixtureNote("Wrong note").replace("topic: agents\n", topic);
     let output = "";
     try {

@@ -1,0 +1,43 @@
+---
+// The engineering section: every published article and case of one language.
+import Base from "../layouts/Base.astro";
+import PieceMeta from "./PieceMeta.astro";
+import { SITE_NAME, locales, ui, type Locale } from "../i18n";
+import { publishedIn } from "../lib/content";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = ui[locale];
+const notes = await publishedIn("notes", locale);
+const groups = [
+  { ...t.articles, pieces: notes },
+  { ...t.cases, pieces: await publishedIn("cases", locale) },
+].filter(({ pieces }) => pieces.length > 0);
+const alternates = Object.fromEntries(locales.map((l) => [l, ui[l].engineeringPath]));
+// The last paragraph of the approved intro already says what is written here.
+const intro = t.intro[3];
+---
+
+<Base locale={locale} title={`${t.engineering} — ${SITE_NAME}`} description={intro} alternates={alternates} hasNotes={notes.length > 0}>
+  <h1>{t.engineering}</h1>
+  <p class="lead">{intro}</p>
+  {
+    groups.map(({ id, title, pieces }) => (
+      <section class="section" id={id} aria-labelledby={`${id}-heading`}>
+        <h2 id={`${id}-heading`}>{title}</h2>
+        <div>
+          {pieces.map((piece) => (
+            <article>
+              <h3><a href={piece.path}>{piece.entry.data.title}</a></h3>
+              <p>{piece.entry.data.summary}</p>
+              <PieceMeta piece={piece} />
+            </article>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+</Base>
