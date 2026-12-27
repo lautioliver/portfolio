@@ -1,0 +1,58 @@
+/* The 404 page: a message, the kite that drifts away and the link home, with the cut string. The kite
+   is two stills of the home's 3D scene (docs/architecture.md); everything stops within 5 seconds. */
+.lost { --bg: #0a0c10; --ink: #e7e7e3; padding: 0; background: radial-gradient(ellipse at 50% 46%, #21262e 0%, #12171e 34%, #0a0c10 74%) no-repeat; }
+.lost main { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: clamp(12px, 3svh, 28px); min-height: max(100vh, 340px); min-height: max(100svh, 340px); padding: clamp(24px, 7svh, 64px) 20px clamp(28px, 8svh, 72px); overflow: clip; outline: none; }
+.lost main::before { content: ""; position: absolute; inset: 0; opacity: .14; background-image: linear-gradient(#7e839513 1px, transparent 1px), linear-gradient(90deg, #7e839513 1px, transparent 1px); background-size: 50px 50px; mask-image: radial-gradient(ellipse 70% 70% at 50% 46%, black 30%, transparent 90%); pointer-events: none; }
+.lost h1 { position: relative; z-index: 2; margin: 0; font-size: clamp(32px, 5.4vw, 68px); font-weight: 650; letter-spacing: -.045em; line-height: 1.06; text-align: center; text-wrap: balance; }
+
+.kite { height: 100%; aspect-ratio: 900 / 1100; max-width: 100%; min-height: 0; pointer-events: none; }
+.kite-body { position: relative; height: 100%; }
+.kite img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.kite .tail { transform-origin: 43.73% 58.28%; }
+/* Where the string is tied: the loose end painted in the picture. */
+.kite-end { position: absolute; left: 77.66%; top: 51.94%; }
+
+.hold { position: relative; z-index: 2; }
+.pull { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 48px; padding: 11px 24px; border-radius: 99px; background: var(--accent); color: #15120f; font-size: 17px; font-weight: 550; line-height: 1.1; white-space: nowrap; }
+.pull:hover { background: #ffd1ad; color: #15120f; }
+/* The string that stayed, tied to the link. */
+.cut { position: absolute; left: calc(100% - 3px); top: calc(50% - 46px); width: 270px; height: 110px; overflow: visible; transform-origin: 0 46px; pointer-events: none; }
+.cut path, .pulled path { fill: none; stroke: #c3ccd4; stroke-width: 2; stroke-linecap: round; }
+.cut .fray { stroke-width: 1.1; }
+.pulled { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pulling .cut { visibility: hidden; }
+
+.kite-body { animation: drift 4.8s cubic-bezier(.3, .1, .3, 1) both; }
+.tail { animation: tail 4.8s ease-in-out both; }
+.cut { animation: whip 4.4s ease-out both; }
+@keyframes drift {
+  0% { transform: translate(-34%, 14%) rotate(20deg) scale(1.1); }
+  22% { transform: translate(-28%, 7%) rotate(-4deg) scale(1.08); }
+  48% { transform: translate(-10%, 6%) rotate(13deg) scale(1.05); }
+  74% { transform: translate(-4%, 1%) rotate(-3deg) scale(1.02); }
+  100% { transform: none; }
+}
+@keyframes tail {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(13deg); }
+  40% { transform: rotate(-10deg); }
+  60% { transform: rotate(8deg); }
+  80% { transform: rotate(-4deg); }
+}
+@keyframes whip {
+  0% { transform: rotate(-9deg) scaleX(1.12); }
+  18% { transform: rotate(9deg); }
+  36% { transform: rotate(-5deg); }
+  56% { transform: rotate(3deg); }
+  78% { transform: rotate(-1deg); }
+  100% { transform: none; }
+}
+
+/* Narrow screens: the string fits beside the centred link. */
+@media (max-width: 760px) {
+  .cut { width: 104px; height: 42px; top: calc(50% - 18px); transform-origin: 0 18px; }
+  .cut path { stroke-width: 4.4; }
+  .cut .fray { stroke-width: 2.8; }
+}
+@media (max-width: 360px) { .cut { width: 68px; height: 28px; top: calc(50% - 12px); transform-origin: 0 12px; } .cut path { stroke-width: 6; } }
+@media (prefers-reduced-motion: reduce) { .kite-body, .tail, .cut { animation: none; } }

@@ -21,3 +21,4 @@ Rules:
 - [ADR-004](decisions/kit/ADR-004-orchestrate-launch-mode-per-role.md) — `/orchestrate` launches each role as a `bk` agent or a subagent, per `roles.yml` (accepted)
 - [ADR-001](decisions/ADR-001-static-astro-site.md) — static Astro site, English at `/` and Spanish at `/es/`
 - [ADR-002](decisions/ADR-002-control-loop-home.md) — home-only progressive Three.js Control Loop experience
+- [ADR-003](decisions/ADR-003-amplify-adapter-for-the-404.md) — one server function, through the Amplify adapter, for the page of unknown addresses

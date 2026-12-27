@@ -3,7 +3,7 @@ import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
 import "../styles/global.css";
 import { EMAIL, GITHUB, HERO, SITE_NAME, locales, ui, type Locale } from "../i18n";
-import { publishedIn, type Alternates } from "../lib/content";
+import type { Alternates } from "../lib/content";
 
 interface Props {
   locale: Locale;
@@ -13,11 +13,16 @@ interface Props {
   alternates?: Alternates;
   type?: "website" | "article";
   controlLoop?: boolean;
+  /** Whether the nav links the notes. The page says it, so that this layout does not read the content:
+      the 404 runs on the server, and reading it there would ship every note, drafts included. */
+  hasNotes: boolean;
+  /** Only the content: no menu and no footer. */
+  bare?: boolean;
+  bodyClass?: string;
 }
 
-const { locale, title, description, alternates, type = "website", controlLoop = false } = Astro.props;
+const { locale, title, description, alternates, type = "website", controlLoop = false, hasNotes, bare = false, bodyClass } = Astro.props;
 const t = ui[locale];
-const hasNotes = (await publishedIn("notes", locale)).length > 0;
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const path = alternates?.[locale];
 const others = locales.filter((other) => other !== locale);
@@ -64,7 +69,8 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
-  <body class:list={[controlLoop && "control-loop-home"]}>
+  <body class:list={[controlLoop && "control-loop-home", bodyClass]}>
+    {!bare && (<>
     <a class="skip" href="#content">{t.skip}</a>
     <header class:list={[controlLoop && "header"]}>
       <a class="name" href={t.home}>{SITE_NAME}</a>
@@ -82,12 +88,15 @@ const imageAlt = `${SITE_NAME}. ${HERO.join(" ")}`;
       </nav>
       {controlLoop && <button id="pause" type="button" aria-pressed="false" aria-label={locale === "es" ? "Pausar movimiento" : "Pause motion"}><i aria-hidden="true"></i><span>{locale === "es" ? "Pausar" : "Pause"}</span></button>}
     </header>
+    </>)}
     <main id="content" tabindex="-1">
       <slot />
     </main>
+    {!bare && (
     <footer id={t.contactId}>
       <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
       <a href={GITHUB}>GitHub</a>
     </footer>
+    )}
   </body>
 </html>

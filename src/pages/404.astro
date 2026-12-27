@@ -1,15 +1,41 @@
 ---
-// A static host serves one 404 page for both languages.
+// Any address that is not a file ends here, with status 404. It is the only page that runs on the
+// server (ADR-003): that is what lets it answer in the language of the address. The address itself
+// is never written in the page.
+import kite from "../assets/lost-kite/kite.webp";
+import tail from "../assets/lost-kite/tail.webp";
 import Base from "../layouts/Base.astro";
 import { SITE_NAME, ui } from "../i18n";
+import "../styles/lost-kite.css";
+
+export const prerender = false;
+
+// A new page can take this address in the next deploy.
+Astro.response.headers.set("cache-control", "no-store");
+
+const locale = /^\/es(\/|$)/.test(Astro.url.pathname) ? "es" : "en";
+const t = ui[locale];
 ---
 
-<Base locale="en" title={`Page not found — ${SITE_NAME}`} description="Page not found">
-  <div class="article">
-    <h1>Page not found</h1>
-    <div class="prose">
-      <p><a href={ui.en.home}>Home</a></p>
-      <p lang="es">Página no encontrada. <a href={ui.es.home}>Inicio</a></p>
+<Base locale={locale} title={`${t.lost.title.replace(/\.$/, "")} — ${SITE_NAME}`} description={t.lost.title} hasNotes={false} bare bodyClass="lost">
+  <h1>{t.lost.title}</h1>
+  <div class="kite" aria-hidden="true">
+    <div class="kite-body">
+      <img class="tail" src={tail.src} width={tail.width} height={tail.height} alt="" />
+      <img src={kite.src} width={kite.width} height={kite.height} alt="" fetchpriority="high" />
+      <i class="kite-end"></i>
     </div>
   </div>
+  <svg class="pulled" aria-hidden="true"><path /></svg>
+  <div class="hold">
+    <a class="pull" href={t.home}>{t.lost.back}</a>
+    <svg class="cut" viewBox="0 0 270 110" aria-hidden="true">
+      <path d="M0 46C46 92 112 104 132 70S112 18 92 42s18 56 68 44 44-38 72-44" />
+      <path class="fray" d="M232 42c10-4 15-11 17-19M232 42c12-3 20-2 28 3M232 42c9 1 15 6 18 13" />
+    </svg>
+  </div>
 </Base>
+
+<script>
+  import "../experience/lost-kite.js";
+</script>

@@ -2,7 +2,7 @@
 import { render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import { SITE_NAME } from "../i18n";
-import type { Piece } from "../lib/content";
+import { publishedIn, type Piece } from "../lib/content";
 
 interface Props {
   piece: Piece;
@@ -10,10 +10,11 @@ interface Props {
 
 const { entry, locale, alternates } = Astro.props.piece;
 const { Content } = await render(entry);
+const hasNotes = (await publishedIn("notes", locale)).length > 0;
 const date = "date" in entry.data ? entry.data.date : undefined;
 ---
 
-<Base locale={locale} title={`${entry.data.title} — ${SITE_NAME}`} description={entry.data.summary} alternates={alternates} type="article">
+<Base locale={locale} title={`${entry.data.title} — ${SITE_NAME}`} description={entry.data.summary} alternates={alternates} type="article" hasNotes={hasNotes}>
   <article class="article">
     <h1>{entry.data.title}</h1>
     {date && <p class="date"><time datetime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" })}</time></p>}
