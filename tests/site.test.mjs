@@ -399,7 +399,7 @@ test("the Barrilete layer links the published skills after its own link, in both
   }
 });
 
-test("the home shows the case summary once and still links the case from Work", () => {
+test("the home tells the payment case in its layer, and Work shows the summary of every case", () => {
   for (const [page, section, path, sentences] of [
     ["index.html", "work", "/work/the-valid-payment-the-system-could-refund/", [
       "In a payments system, two notices about the same payment could end in a wrong refund.",
@@ -413,13 +413,13 @@ test("the home shows the case summary once and still links the case from Work", 
     ]],
   ]) {
     const html = read(dist, page).replaceAll("&#39;", "'").replace(KEY, "$1");
-    const body = html.slice(html.indexOf("<body"));
-    for (const sentence of sentences) {
-      assert.equal(body.split(sentence).length - 1, 1, `${page}: ${sentence}`);
-      assert.ok(chapterOf(html, "case").includes(sentence), `${page}: the case layer lacks: ${sentence}`);
-    }
+    for (const sentence of sentences) assert.ok(chapterOf(html, "case").includes(sentence), `${page}: the case layer lacks: ${sentence}`);
     const work = html.match(new RegExp(`<section[^>]*id="${section}"[\\s\\S]*?</section>`))[0];
-    assert.match(work, new RegExp(`<h3><a href="${path}">`), page);
+    const items = [...work.matchAll(/<article>([\s\S]*?)<\/article>/g)].map((m) => m[1]);
+    const summaryOf = (item) => item.match(/<p>([^<]+)<\/p>/)?.[1];
+    assert.equal(summaryOf(items.find((item) => item.includes(`<h3><a href="${path}">`))), sentences.join(" "), page);
+    assert.equal(items.length, 3, page);
+    for (const item of items) assert.ok(summaryOf(item), `${page}: no summary: ${item}`);
   }
 });
 
@@ -597,16 +597,35 @@ const ENGINEERING = {
     intro: "Here I write about what I build, what I decide and what goes wrong.",
     articles: ["articles", "Technical articles", "Technical article"], cases: ["cases", "Case studies", "Case study"],
     note: "/notes/the-question-that-got-lost-when-we-switched-chats/", noteMeta: "December 26, 2026 · Coding agents · 2 min read",
-    case: "/work/the-valid-payment-the-system-could-refund/", caseMeta: "2 min read", inShort: "In short", contents: "Contents",
-    headings: ["Context", "Problem", "Why it happened", "Decision", "Result", "What I don't know", "What I learned"],
+    inShort: "In short", contents: "Contents",
+    // Newest first, as the section and the home list them.
+    studies: [
+      {
+        path: "/work/the-review-that-could-run-a-strangers-code/", title: "The review that could run a stranger's code", meta: "3 min read",
+        headings: ["Context", "Problem", "How it was found", "Decision", "How it was checked", "What I don't know", "What I learned"],
+      },
+      {
+        path: "/work/the-valid-payment-the-system-could-refund/", title: "The valid payment the system could refund", meta: "2 min read",
+        headings: ["Context", "Problem", "Why it happened", "Decision", "Result", "What I don't know", "What I learned"],
+      },
+    ],
   },
   es: {
     path: "/es/ingenieria/", title: "Ingeniería", all: "Todos los artículos y casos", nav: "Principal",
     intro: "Acá escribo sobre lo que construyo, lo que decido y lo que sale mal.",
     articles: ["articulos", "Artículos técnicos", "Artículo técnico"], cases: ["casos", "Casos reales", "Caso real"],
     note: "/es/notas/la-pregunta-que-se-perdio-al-cambiar-de-chat/", noteMeta: "26 de diciembre de 2026 · Agentes de código · 2 min de lectura",
-    case: "/es/trabajo/el-pago-valido-que-el-sistema-podia-devolver/", caseMeta: "2 min de lectura", inShort: "En breve", contents: "Contenido",
-    headings: ["Contexto", "Problema", "Por qué pasaba", "Decisión", "Resultado", "Lo que no sé", "Qué aprendí"],
+    inShort: "En breve", contents: "Contenido",
+    studies: [
+      {
+        path: "/es/trabajo/la-revision-que-podia-ejecutar-codigo-de-un-desconocido/", title: "La revisión que podía ejecutar código de un desconocido", meta: "2 min de lectura",
+        headings: ["Contexto", "Problema", "Cómo se encontró", "Decisión", "Cómo se comprobó", "Lo que no sé", "Qué aprendí"],
+      },
+      {
+        path: "/es/trabajo/el-pago-valido-que-el-sistema-podia-devolver/", title: "El pago válido que el sistema podía devolver", meta: "2 min de lectura",
+        headings: ["Contexto", "Problema", "Por qué pasaba", "Decisión", "Resultado", "Lo que no sé", "Qué aprendí"],
+      },
+    ],
   },
 };
 const textOf = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;|’/g, "'").replace(/\s+/g, " ").trim();
@@ -623,7 +642,7 @@ const listed = (html, id) => [...element(html, "section", `id="${id}"`).matchAll
   path: tags(item, "a")[0].href, title: textOf(element(item, "h3", "")), meta: textOf(element(item, "p", 'class="meta"')), text: textOf(item),
 }));
 
-test("the engineering section lists the articles and the cases that exist, in both languages", () => {
+test("the engineering section lists the article and both cases, in both languages", () => {
   for (const [lang, t] of Object.entries(ENGINEERING)) {
     const html = sectionPage(dist, lang);
     assert.equal(textOf(element(html, "h1", "")), t.title);
@@ -631,9 +650,9 @@ test("the engineering section lists the articles and the cases that exist, in bo
     assert.deepEqual([...html.matchAll(/<h2\b[\s\S]*?<\/h2>/g)].map((m) => textOf(m[0])), [t.articles[1], t.cases[1]], lang);
     const [article, ...moreArticles] = listed(html, t.articles[0]);
     assert.deepEqual([article.path, article.meta, moreArticles.length], [t.note, t.noteMeta, 0], lang);
-    const [study, ...moreCases] = listed(html, t.cases[0]);
-    assert.deepEqual([study.path, study.meta, moreCases.length], [t.case, t.caseMeta, 0], lang);
-    for (const item of [article, study]) assert.ok(item.text.length > item.title.length + item.meta.length + 40, `${item.path}: summary`);
+    const cases = listed(html, t.cases[0]);
+    assert.deepEqual(cases.map(({ path, title, meta }) => ({ path, title, meta })), t.studies.map(({ path, title, meta }) => ({ path, title, meta })), lang);
+    for (const item of [article, ...cases]) assert.ok(item.text.length > item.title.length + item.meta.length + 40, `${item.path}: summary`);
   }
 });
 
@@ -643,7 +662,18 @@ test("the engineering section puts the newest article first when there are many"
     const titles = listed(html, t.articles[0]).map((item) => item.title);
     assert.equal(titles.length, 20, lang);
     assert.deepEqual(titles.slice(2), MANY.map((note) => note.title).reverse(), lang);
-    assert.equal(listed(html, t.cases[0]).length, 2, lang);
+  }
+});
+
+test("the section and the home list the cases newest first, and one without a place in the order goes before them", () => {
+  for (const [lang, t] of Object.entries(ENGINEERING)) {
+    const [home, work, fixture] = lang === "es" ? ["es/index.html", "trabajo", "/es/trabajo/caso-de-prueba/"] : ["index.html", "work", "/work/fixture-case/"];
+    for (const [out, extra] of [[dist, []], [published, [fixture]]]) {
+      const expected = [...extra, ...t.studies.map(({ path }) => path)];
+      assert.deepEqual(listed(sectionPage(out, lang), t.cases[0]).map(({ path }) => path), expected, `${lang}: section`);
+      // The last entry of Work in the home is Barrilete.
+      assert.deepEqual(listed(read(out, home), work).map(({ path }) => path).slice(0, -1), expected, `${lang}: home`);
+    }
   }
 });
 
@@ -686,9 +716,9 @@ test("the menu has the same four links on every page, with or without notes", ()
   }
 });
 
-test("each article and case says its kind and its data, and links back to the section", () => {
+test("the article and every case say their kind and their data, and link back to the section", () => {
   for (const t of Object.values(ENGINEERING)) {
-    for (const [path, meta] of [[t.note, `${t.articles[2]} · ${t.noteMeta}`], [t.case, `${t.cases[2]} · ${t.caseMeta}`]]) {
+    for (const [path, meta] of [[t.note, `${t.articles[2]} · ${t.noteMeta}`], ...t.studies.map(({ path, meta }) => [path, `${t.cases[2]} · ${meta}`])]) {
       const main = element(read(dist, fileFor(path)), "main", "");
       const back = element(main, "a", 'class="back"');
       assert.ok(back, `${path}: back link`);
@@ -705,29 +735,43 @@ test("the reading time counts the words of the text, and the summary of a case",
   ]) assert.ok(textOf(element(read(published, fileFor(path)), "p", 'class="meta"')).endsWith(` ${minutes}`), path);
 });
 
-test("a case has a table of contents that follows its headings, and a page with few headings has none", () => {
+test("every case has a table of contents that follows its headings, and a page with few headings has none", () => {
   for (const t of Object.values(ENGINEERING)) {
-    const html = read(dist, fileFor(t.case));
-    const main = element(html, "main", "");
-    const headings = [...main.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => [`#${m[1]}`, textOf(m[2])]);
-    assert.deepEqual(headings.map(([, text]) => text), t.headings, t.case);
-    const contents = element(main, "nav", 'class="toc"');
-    assert.ok(textOf(contents).startsWith(t.contents), t.case);
-    assert.deepEqual([...contents.matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]), headings, t.case);
+    for (const study of t.studies) {
+      const main = element(read(dist, fileFor(study.path)), "main", "");
+      const headings = [...main.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => [`#${m[1]}`, textOf(m[2])]);
+      assert.deepEqual(headings.map(([, text]) => text), study.headings, study.path);
+      const contents = element(main, "nav", 'class="toc"');
+      assert.ok(textOf(contents).startsWith(t.contents), study.path);
+      assert.deepEqual([...contents.matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]), headings, study.path);
+    }
     assert.ok(!read(dist, fileFor(t.note)).includes('class="toc"'), t.note);
   }
   assert.ok(!read(published, "work/fixture-case/index.html").includes('class="toc"'), "two headings");
 });
 
-test("the card of a case shows its summary, which the page says only once", () => {
+test("the card of every case shows its summary, and the page says each sentence of it only once", () => {
   for (const t of Object.values(ENGINEERING)) {
-    const html = read(dist, fileFor(t.case));
-    const summary = tags(html, "meta").find((meta) => meta.name === "description").content.replaceAll("&#39;", "'");
-    const main = textOf(element(html, "main", ""));
-    assert.equal(textOf(element(html, "aside", 'class="card"')), `${t.inShort} ${summary}`, t.case);
-    assert.equal(main.split(summary).length - 1, 1, t.case);
+    for (const { path } of t.studies) {
+      const html = read(dist, fileFor(path));
+      const summary = tags(html, "meta").find((meta) => meta.name === "description").content.replaceAll("&#39;", "'");
+      const main = textOf(element(html, "main", ""));
+      assert.equal(textOf(element(html, "aside", 'class="card"')), `${t.inShort} ${summary}`, path);
+      // Sentence by sentence: the text of the file may not repeat a part of the card either.
+      for (const sentence of summary.split(/(?<=\.)\s+/u)) assert.equal(main.split(sentence).length - 1, 1, `${path}: ${sentence}`);
+    }
     assert.ok(!read(dist, fileFor(t.note)).includes('class="card"'), t.note);
   }
+});
+
+test("the two languages of each case are one piece", () => {
+  ENGINEERING.en.studies.forEach(({ path }, i) => {
+    const pair = { en: `${SITE}${path}`, es: `${SITE}${ENGINEERING.es.studies[i].path}` };
+    for (const url of Object.values(pair)) {
+      const links = tags(read(dist, fileFor(new URL(url).pathname)), "link").filter((link) => link.hreflang);
+      assert.deepEqual(Object.fromEntries(links.map((link) => [link.hreflang, link.href])), { ...pair, "x-default": pair.en }, url);
+    }
+  });
 });
 
 test("a published note without a topic, or with one that has no name, fails the build", () => {

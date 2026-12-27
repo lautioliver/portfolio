@@ -47,3 +47,7 @@ The owner approved a new version of this experience and chose it over the first 
 10. **The words are painted, not split.** The CSS Custom Highlight API colours ranges of the paragraphs, so screen readers, selection and copying get normal text. A browser without that API shows the text lit.
 
 The scene code is now several files in `src/experience/`, not only `control-loop.js`.
+
+## Amendment 2026-12-27: the Work list
+
+The owner decided that the Work list shows the summary of every case, also of the featured one. This replaces the last sentence of point 1 above; the layer does not change.
