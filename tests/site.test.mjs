@@ -252,19 +252,90 @@ test("every page links a favicon in SVG, ICO and touch sizes", () => {
   assert.deepEqual(pngSize(dist, "apple-touch-icon.png"), [180, 180]);
 });
 
-test("both home pages expose eight Control Loop layers, a portrait and motion controls", () => {
-  for (const page of ["index.html", "es/index.html"]) {
+const HOMES = ["index.html", "es/index.html"];
+const chapterOf = (html, id) => html.match(new RegExp(`<article id="cl-${id}"[\\s\\S]*?</article>`))?.[0] ?? assert.fail(`no chapter ${id}`);
+
+test("both home pages expose five Control Loop layers, a portrait and motion controls", () => {
+  for (const page of HOMES) {
     const html = read(dist, page);
     assert.match(html, /data-control-loop(?:\s|=|>)/, page);
-    assert.deepEqual([...html.matchAll(/data-chapter="([0-7])"/g)].map((m) => Number(m[1])), [0, 1, 2, 3, 4, 5, 6, 7], page);
+    assert.deepEqual([...html.matchAll(/data-chapter="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2, 3, 4], page);
+    assert.deepEqual([...html.matchAll(/data-go="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2, 3, 4], page);
+    // The case is one layer with three scroll steps: risk, review and decision.
+    assert.deepEqual([...html.matchAll(/class="scroll-stop[^>]*data-layer="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2, 2, 2, 3, 4], page);
+    assert.deepEqual([...chapterOf(html, "case").matchAll(/data-phase="(\d+)"/g)].map((m) => Number(m[1])), [0, 1, 2], page);
     assert.match(html, /id="pause"/, page);
     assert.match(html, /src="\/control-loop\/lauti-portrait\.webp"/, page);
-    assert.equal([...html.matchAll(/class="scroll-stop"/g)].length, 8, page);
     assert.match(html, /data-work="0"/, page);
     // All chapters must remain readable without JavaScript; only the runtime can hide them.
-    assert.doesNotMatch(html, /<article[^>]*data-chapter[^>]*(?:\sinert|aria-hidden="true")/, page);
+    assert.doesNotMatch(html, /<(?:article|section)[^>]*data-(?:chapter|phase)[^>]*(?:\sinert|aria-hidden="true")/, page);
   }
-  for (const page of pages(dist).filter((p) => p !== "index.html" && p !== "es/index.html")) {
+  for (const page of pages(dist).filter((p) => !HOMES.includes(p))) {
     assert.doesNotMatch(read(dist, page), /data-control-loop(?:\s|=|>)/, page);
+  }
+});
+
+test("the layer menu is the only progress control", () => {
+  for (const page of HOMES) {
+    const html = read(dist, page);
+    assert.equal([...html.matchAll(/class="journey-nav"/g)].length, 1, page);
+    assert.doesNotMatch(html, /id="(?:prev|next|depth-number|depth-meter|layer-name|progress)"/, page);
+  }
+});
+
+test("the last layer joins the profile, the portrait text and the contact links", () => {
+  for (const page of HOMES) {
+    const about = chapterOf(read(dist, page), "about");
+    assert.match(about, /href="mailto:lauti@lautioliver\.com"/, page);
+    assert.match(about, /href="https:\/\/github\.com\/lautioliver"/, page);
+    assert.match(about, /UCASAL/, page);
+  }
+});
+
+test("the home shows the case summary once and still links the case from Work", () => {
+  for (const [page, section, path, sentences] of [
+    ["index.html", "work", "/work/the-valid-payment-the-system-could-refund/", [
+      "In a payments system, two notices about the same payment could end in a wrong refund.",
+      "An agent's review found it before the merge.",
+      "I decided the new rule, and a test covers the case.",
+    ]],
+    ["es/index.html", "trabajo", "/es/trabajo/el-pago-valido-que-el-sistema-podia-devolver/", [
+      "En un sistema de pagos, dos avisos de un mismo pago podían terminar en una devolución equivocada.",
+      "Lo encontró la revisión de un agente antes del merge.",
+      "Yo decidí la regla nueva, y un test cubre el caso.",
+    ]],
+  ]) {
+    const html = read(dist, page).replaceAll("&#39;", "'");
+    const body = html.slice(html.indexOf("<body"));
+    for (const sentence of sentences) {
+      assert.equal(body.split(sentence).length - 1, 1, `${page}: ${sentence}`);
+      assert.ok(chapterOf(html, "case").includes(sentence), `${page}: the case layer lacks: ${sentence}`);
+    }
+    const work = html.match(new RegExp(`<section[^>]*id="${section}"[\\s\\S]*?</section>`))[0];
+    assert.match(work, new RegExp(`<h3><a href="${path}">`), page);
+  }
+});
+
+test("the site has one accent colour and no system monospace", () => {
+  const sheets = files(dist).filter((file) => file.endsWith(".css"));
+  assert.ok(sheets.length > 0);
+  const css = sheets.map((sheet) => read(dist, sheet)).join("\n");
+  assert.match(css, /--accent:\s*#f3a573/);
+  assert.match(css, /font-family:\s*["']?Geist Mono Variable/);
+  // The two greens of the earlier designs.
+  for (const text of [css, read(dist, "favicon.svg")]) assert.doesNotMatch(text, /#a3b8a0|#a4d8b9/i);
+  assert.doesNotMatch(css, /ui-monospace|Courier/i);
+  assert.match(read(dist, "favicon.svg"), /#f3a573/);
+});
+
+test("the home loads Three.js on demand, not with the page", () => {
+  for (const page of HOMES) {
+    const scripts = [...read(dist, page).matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1].slice(1));
+    assert.ok(scripts.length > 0, page);
+    for (const script of scripts) {
+      const text = read(dist, script);
+      assert.ok(text.length < 20_000, `${script}: ${text.length} bytes load with the page`);
+      assert.match(text, /import\(/, `${script} does not load the scene`);
+    }
   }
 });
