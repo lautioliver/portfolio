@@ -31,6 +31,15 @@ export const ui = {
       "I work on that with Barrilete, an open set of rules and tools to take an idea from plan to code without losing control. I also put it to the test in real products: at Abra Tickets and Poncho I build features, make architecture decisions and define how we work with agents.",
       "Here I write about what I build, what I decide and what goes wrong.",
     ],
+    /** One phrase of each explained layer of the home, shown in the accent colour. The text is not changed. */
+    keyPhrases: [
+      "how to trust the work of coding agents",
+      "a wrong refund",
+      "before the merge",
+      "I decided the new rule",
+      "take an idea from plan to code without losing control",
+      "what goes wrong",
+    ],
     barrilete: {
       url: "https://barrilete.lautioliver.com",
       summary: "Open rules and tools to take an idea from plan to code without losing control.",
@@ -56,6 +65,14 @@ export const ui = {
       "Me interesa un problema concreto: cómo confiar en el trabajo de los agentes de código. Hoy escriben mucho y rápido. Lo difícil es saber qué revisar, qué decisiones no delegar y cómo comprobar que algo funciona.",
       "Trabajo en eso con Barrilete, un conjunto abierto de reglas y herramientas para llevar una idea del plan al código sin perder el control. También lo pongo a prueba en productos: en Abra Tickets y en Poncho desarrollo funcionalidades, tomo decisiones de arquitectura y defino cómo trabajamos con agentes.",
       "Acá escribo sobre lo que construyo, lo que decido y lo que sale mal.",
+    ],
+    keyPhrases: [
+      "cómo confiar en el trabajo de los agentes de código",
+      "una devolución equivocada",
+      "antes del merge",
+      "Yo decidí la regla nueva",
+      "llevar una idea del plan al código sin perder el control",
+      "lo que sale mal",
     ],
     barrilete: {
       url: "https://barrilete.lautioliver.com/es/",

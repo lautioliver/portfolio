@@ -10,6 +10,7 @@
 | locale | The language of a page: `en` (at `/`) or `es` (at `/es/`) | `Locale` |
 | layer | One of the five stages of the Control Loop experience, linked to one part of the profile | `data-chapter`, `data-layer` |
 | step | A scroll position of the Control Loop; every layer has one, the case has three | `scroll-stop`, `data-phase` |
+| key phrase | The words of a layer's text that stay in the accent colour | `keyPhrases` |
 | kite | The object of the Control Loop scene ("barrilete"), assembled layer by layer | `kiteParts` |
 | encargado | The Orca bot of a project that proposes which issues to launch and, with the person's "yes", starts Orca workers that follow `implement-issue` and `review-pr` in the kit's worktrees (ADR-009) | skill `encargado`, bot «Encargado <project>» |
 

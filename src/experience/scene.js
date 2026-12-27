@@ -291,14 +291,17 @@ function fade(g,mats,opacity){
 
 // Where the camera looks at each scroll step: centre and half size of what must fit, and its angles.
 const POSES=[
- {x:0,y:-.05,w:1.60,h:1.62,az:.34,el:.16},
+ {x:0,y:-.05,w:1.70,h:1.62,az:.34,el:.16},
  {x:0,y:-.06,w:1.40,h:1.60,az:-.24,el:.10},
  {x:0,y:.12,w:1.40,h:1.76,az:.22,el:.12},
  {x:0,y:.05,w:1.40,h:1.70,az:-.30,el:.10},
  {x:0,y:-.06,w:1.42,h:1.60,az:.14,el:.08},
  {x:0,y:.14,w:1.42,h:1.86,az:-.22,el:.10},
 ];
-const FLIGHT={wide:{x:-.42,y:-.36,w:2.66,h:1.84,az:.10,el:.05},tall:{x:.04,y:-1.04,w:1.50,h:2.56,az:.10,el:.05}};
+const FLIGHT={wide:{x:-.22,y:-.36,w:2.78,h:1.84,az:.10,el:.05},tall:{x:.04,y:-1.04,w:1.50,h:2.56,az:.10,el:.05}};
+
+/** How far the camera must go for a box to fit an area; the smallest is the largest picture. */
+const fit=(box,area)=>Math.max(box.h/area.h,box.w/area.w);
 
 export async function createView({mount,labels,lang}){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,60);lights(scene);
@@ -314,9 +317,9 @@ export async function createView({mount,labels,lang}){
  let sx=0,sy=0;
 
  function pose(step,{regions,H}){
-  const r=regions[step],shape=r.w/r.h<.95?'tall':'wide',p=step===regions.length-1?FLIGHT[shape]:POSES[step];
+  const r=regions[step],shape=fit(FLIGHT.tall,r)<fit(FLIGHT.wide,r)?'tall':'wide',p=step===regions.length-1?FLIGHT[shape]:POSES[step];
   // Distance at which the box fits the free area, and where its centre goes on the screen.
-  return {...p,shape,dist:Math.max(p.h*H/(tan*r.h),p.w*H/(tan*r.w))+.3,cx:r.x+r.w/2,cy:r.y+r.h/2};
+  return {...p,shape,dist:fit(p,r)*H/tan+.3,cx:r.x+r.w/2,cy:r.y+r.h/2,top:r.y,left:r.x,edge:r.x+r.w};
  }
  function project(pos,W,H){screen.copy(pos).project(camera);return {x:(screen.x+1)*W/2,y:(1-screen.y)*H/2}}
 
@@ -325,7 +328,8 @@ export async function createView({mount,labels,lang}){
   const i=Math.min(last-1,Math.floor(p)),a=pose(i,state),b=pose(i+1,state),t=ease(clamp((p-i-.12)/.76)),mix=k=>lerp(a[k],b[k],t);
   sx=lerp(sx,pointer.x,.08);sy=lerp(sy,pointer.y,.08);
   // Between layers the camera dives towards the kite and comes back out; inside the case it only turns.
-  const dive=i>=2&&i<4?.05:.2;
+  // With the text beside the scene everything moves less, so that nothing crosses the text or the menu.
+  const beside=regions[0].x>40,dive=i>=2&&i<4?.05:beside?.06:.2,spread=beside?.35:1;
   const dist=Math.exp(lerp(Math.log(a.dist),Math.log(b.dist),t))*(1-dive*Math.sin(Math.PI*t)),az=mix('az')+sx*.16,el=mix('el')+sy*.10;
   target.set(mix('x'),mix('y'),0);dir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
   camera.position.copy(target).addScaledVector(dir,dist);camera.lookAt(target);camera.aspect=W/H;camera.updateProjectionMatrix();
@@ -351,19 +355,19 @@ export async function createView({mount,labels,lang}){
    const weight=smooth(m.from-.72,m.from-.12,p)*(1-smooth(m.to+.12,m.to+.72,p));
    fade(m.g,m.mats,m.from===0?1-smooth(.12,.72,p):weight);m.weight=weight;if(!m.g.visible)continue;
    const out=1-(m.from===0?1-smooth(.12,.72,p):weight);
-   for(const {obj,rest,dir:d} of m.pieces)obj.position.copy(rest).addScaledVector(d,out);
+   for(const {obj,rest,dir:d} of m.pieces)obj.position.copy(rest).addScaledVector(d,out*spread);
    m.update(time,out,selectedWork);
   }
   scene.updateMatrixWorld(true);renderer.render(scene,camera);
 
-  const top=Math.min(...[i,i+1].map(k=>regions[k].y)),dots=W<=860?34:8;
+  const top=mix('top'),left=mix('left'),edge=mix('edge');
   for(const m of mechanisms)for(const {el:tag,at,work} of m.labels){
    const weight=clamp((m.weight-.55)/.45);
    if(!m.g.visible||weight<=0||(work!==undefined&&work!==selectedWork)){tag.style.display='none';continue}
    // The labels are monospaced: 7.2 px per character plus the dot and the padding.
    const half=(tag.textContent.length*7.2+36)/2,q=project(screen.copy(at).applyMatrix4(m.g.matrixWorld),W,H);
    tag.style.display='flex';tag.style.opacity=weight.toFixed(3);
-   tag.style.transform=`translate3d(${clamp(q.x,half+6,W-half-dots).toFixed(1)}px,${Math.max(q.y,top+14).toFixed(1)}px,0) translate(-50%,-50%)`;
+   tag.style.transform=`translate3d(${clamp(q.x,left+half,edge-half).toFixed(1)}px,${Math.max(q.y,top+14).toFixed(1)}px,0) translate(-50%,-50%)`;
   }
   const f=flights[shape],middle=f.centre.clone().applyMatrix4(root.matrixWorld),c=project(middle,W,H);
   right.setFromMatrixColumn(camera.matrixWorld,0).multiplyScalar(f.r*.89).add(middle);

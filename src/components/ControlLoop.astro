@@ -1,5 +1,6 @@
 ---
 import "../styles/control-loop.css";
+import KeyText from "./KeyText.astro";
 import { HERO, SITE_NAME, EMAIL, GITHUB, ui, type Locale } from "../i18n";
 
 interface Props {
@@ -60,7 +61,7 @@ const steps = [0, 1, 2, 2, 2, 3, 4];
       </article>
       <article id="cl-approach" class="chapter" data-chapter="1">
         <h2>{l("My approach", "Mi enfoque")}</h2>
-        <p>{t.intro[1]}</p>
+        <KeyText locale={locale} text={t.intro[1]} />
       </article>
       <article id="cl-case" class="chapter case-copy" data-chapter="2">
         <h2 class="kicker">{layers[2]}</h2>
@@ -68,7 +69,7 @@ const steps = [0, 1, 2, 2, 2, 3, 4];
           {phases.map(([name, text], i) => (
             <section class="phase" data-phase={String(i)}>
               <h3>{name}</h3>
-              <p>{text}</p>
+              <KeyText locale={locale} text={text} />
             </section>
           ))}
         </div>
@@ -76,7 +77,7 @@ const steps = [0, 1, 2, 2, 2, 3, 4];
       </article>
       <article id="cl-barrilete" class="chapter workflow-copy" data-chapter="3">
         <h2 class="accent">Barrilete</h2>
-        <p>{t.intro[2]}</p>
+        <KeyText locale={locale} text={t.intro[2]} />
         <div class="workflow-tabs" role="group" aria-label={l("Workflow stages", "Etapas del flujo")}>
           {[l("Plan", "Planificar"), l("Build", "Implementar"), l("Review", "Revisar")].map((label, i) => <button type="button" data-work={String(i)} aria-pressed={i === 0 ? "true" : "false"} class:list={[i === 0 && "selected"]}>{label}</button>)}
         </div>
@@ -84,8 +85,8 @@ const steps = [0, 1, 2, 2, 2, 3, 4];
       </article>
       <article id="cl-about" class="chapter about-copy" data-chapter="4">
         <h2>{l("About", "Sobre mí")}</h2>
-        <p>{t.intro[0]}</p>
-        <p>{t.intro[3]}</p>
+        <KeyText locale={locale} text={t.intro[0]} />
+        <KeyText locale={locale} text={t.intro[3]} />
         <div class="chapter-actions" role="group" aria-label={t.contact}>
           <a class="action" href={`mailto:${EMAIL}`}>{EMAIL}</a>
           <a class="action subtle" href={GITHUB}>GitHub / lautioliver</a>

@@ -107,8 +107,9 @@ async function start(name, { canvas2d = true } = {}) {
     hidden: false,
   };
   globalThis.window = { get scrollY() { return scrollY; }, scrollTo(options) { scrollY = options.top; } };
-  globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+  globalThis.matchMedia = (query) => ({ matches: query.includes("reduced-motion"), addEventListener() {} });
   globalThis.addEventListener = () => {};
+  globalThis.location = { hash: "" };
   globalThis.devicePixelRatio = 1;
   globalThis.requestAnimationFrame = (fn) => callbacks.push(fn);
   globalThis.ResizeObserver = class { constructor(f) { resized = f; } observe() { resized(); } };

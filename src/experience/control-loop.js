@@ -2,6 +2,8 @@
 // and stays small; the 3D scene (scene.js, with Three.js) arrives later and only draws.
 // Without this script, or without any renderer, the Astro markup is the readable page.
 import { clamp, ease, lerp } from "./kite-parts.js";
+import { createReading, travel } from "./reading.js";
+import { createWordLight } from "./word-light.js";
 
 const root = document.documentElement;
 const lang = root.lang === "es" ? "es" : "en";
@@ -13,6 +15,7 @@ const caption = portrait.querySelector("figcaption");
 const hint = byId("hint");
 const chapters = [...experience.querySelectorAll("[data-chapter]")];
 const phases = [...experience.querySelectorAll("[data-phase]")];
+const nav = experience.querySelector(".journey-nav");
 const menu = [...experience.querySelectorAll("[data-go]")];
 const works = [...experience.querySelectorAll("[data-work]")];
 const stops = [...document.querySelectorAll(".scroll-stop")];
@@ -21,13 +24,24 @@ const layers = stops.map((stop) => Number(stop.dataset.layer));
 const LAST = stops.length - 1;
 const PHASE_START = layers.indexOf(2);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+/** Where the text goes beside the scene; the same condition as in control-loop.css. */
+const beside = matchMedia("(orientation: landscape) and (min-width: 1000px), (orientation: landscape) and (max-height: 520px)");
+/** The explanation of each step: the case has one per phase, the other layers one per layer. */
+const wordLight = createWordLight(
+  layers.map((layer, step) => [...(layer === 2 ? phases[step - PHASE_START] : chapters[layer]).querySelectorAll("p")]),
+);
+const reading = createReading(stops.length);
 
 let paused = reduced.matches;
 let selectedWork = 0;
 let active = -1;
 let view = null;
 let stopped = false;
-let position = 0;
+/** Scroll position, smoothed, in steps. */
+let position = -1;
+/** The step a menu button or a link is going to, and whether the last scroll came from the keyboard. */
+let jump = -1;
+let byKeyboard = false;
 let elapsed = 0;
 let lastDraw = 0;
 let drawn = "";
@@ -44,9 +58,10 @@ const text = {
   resume: lang === "es" ? ["Reanudar", "Reanudar movimiento"] : ["Resume", "Resume motion"],
 };
 
-function goToStep(step) {
+function goToStep(step, instant = paused || reduced.matches) {
+  jump = step;
   const top = stops[step].getBoundingClientRect().top + window.scrollY;
-  window.scrollTo({ top, behavior: paused || reduced.matches ? "auto" : "smooth" });
+  window.scrollTo({ top, behavior: instant ? "instant" : "smooth" });
 }
 
 function updatePause() {
@@ -92,17 +107,18 @@ function layout() {
   H = experience.clientHeight;
   if (stopped || !W || !H) return;
   const header = document.querySelector(".header").offsetHeight;
-  const beside = matchMedia("(max-height: 520px) and (orientation: landscape)").matches;
   // On narrow screens the layer menu is a column of dots at the right edge.
   const side = W <= 860 ? 30 : 0;
   const top = header + 4;
+  const right = nav.offsetLeft - 14;
   const areas = chapters.map((el) =>
-    beside
-      ? { x: 8, y: top, w: W / 2 - 16, h: H - top - 12 }
+    beside.matches
+      ? { x: el.offsetLeft + el.offsetWidth + 14, y: top + 6, w: Math.max(right - el.offsetLeft - el.offsetWidth - 14, 120), h: H - top - 24 }
       : { x: 10, y: top, w: W - 20 - side, h: Math.max(el.offsetTop - top - 14, 120) },
   );
   // The portrait of the last layer has a caption under it.
-  areas[layers[LAST]].h -= caption.offsetHeight + 12;
+  const last = areas[layers[LAST]];
+  last.h = Math.max(last.h - caption.offsetHeight - 12, 100);
   regions = layers.map((layer) => areas[layer]);
   captionWidth = caption.offsetWidth;
   view?.resize(W, H);
@@ -112,7 +128,7 @@ function layout() {
 /** Full around its own step and gone halfway to the next one, so two texts never overlap. */
 const presence = (away) => ease(clamp((0.5 - Math.abs(away)) / 0.24));
 
-function placeText(p) {
+function placeText(p, q) {
   const place = (el, weight, shift) => {
     el.style.visibility = weight > 0.005 ? "visible" : "hidden";
     el.style.opacity = String(weight);
@@ -131,7 +147,7 @@ function placeText(p) {
     const away = clamp(p, PHASE_START, PHASE_START + phases.length - 1) - step;
     place(el, presence(away), -away * 26);
   });
-  const hintWeight = clamp(1 - p / 0.3);
+  const hintWeight = clamp(1 - q / 0.3);
   hint.style.opacity = String(hintWeight);
   hint.style.visibility = hintWeight > 0 ? "visible" : "hidden";
 }
@@ -155,34 +171,45 @@ function frame(now) {
   lastDraw = now;
   const target = scrollSteps();
   // Paused or with reduced motion there is no travel: each step is a still picture.
-  if (paused) position = Math.round(target);
-  else if (reduced.matches) position = target;
+  if (paused) position = Math.round(travel(target));
+  else if (reduced.matches || position < 0) {
+    // Opened halfway (a reload, or back from the case): the text on screen is already read.
+    if (position < 0) reading.update(target, { lit: true });
+    position = target;
+  }
   else position = Math.abs(position - target) < 0.0005 ? target : lerp(position, target, 1 - Math.exp(-dt * 10));
   if (!paused) elapsed += dt;
   const key = [position, selectedWork, layoutVersion, Boolean(view)].join();
+  if (jump >= 0 && Math.abs(position - jump) < 0.005) {
+    reading.update(position, { jump });
+    jump = -1;
+  }
+  wordLight.paint(reading.update(position, { jump, lit: paused || reduced.matches || byKeyboard }));
   if (paused && key === drawn) return;
   drawn = key;
 
-  const layer = layers[Math.round(position)];
+  const p = travel(position);
+  const layer = layers[Math.round(p)];
   if (layer !== active) changeActive(layer);
-  placeText(position);
+  placeText(p, position);
   const last = regions[LAST];
   let spot = { x: last.x + last.w / 2, y: last.y + last.h * 0.42, size: Math.min(last.w, last.h) * 0.6 };
   if (view) {
     try {
-      spot = view.render({ p: position, time: elapsed, selectedWork, regions, W, H, pointer: paused ? { x: 0, y: 0 } : pointer });
+      spot = view.render({ p, time: elapsed, selectedWork, regions, W, H, pointer: paused ? { x: 0, y: 0 } : pointer });
     } catch (error) {
       giveUp(error);
       return;
     }
   }
-  placePortrait(position, spot);
+  placePortrait(p, spot);
 }
 
 /** No renderer works: back to the plain page. */
 function giveUp(error) {
   stopped = true;
   view = null;
+  wordLight.clear();
   root.classList.remove("control-loop-ready", "control-loop-scene");
   for (const el of [...chapters, ...phases, portrait, caption]) {
     el.inert = false;
@@ -224,6 +251,20 @@ experience.querySelectorAll('a[href^="#cl-"]').forEach((link) =>
     goToStep(stops.findIndex((stop) => `#${stop.dataset.anchor}` === link.getAttribute("href")));
   }),
 );
+// Whoever moves with the keyboard jumps from place to place: the text on screen is complete.
+addEventListener("keydown", () => (byKeyboard = true));
+for (const gesture of ["wheel", "touchmove"]) {
+  addEventListener(gesture, () => {
+    byKeyboard = false;
+    jump = -1;
+  }, { passive: true });
+}
+/** A link from elsewhere to one layer, such as /#cl-barrilete. */
+function goToHash() {
+  const step = stops.findIndex((stop) => `#${stop.dataset.anchor}` === location.hash);
+  if (step >= 0) goToStep(step, true);
+}
+addEventListener("hashchange", goToHash);
 experience.addEventListener("pointermove", (event) => {
   if (event.pointerType === "touch") return;
   pointer.x = event.clientX / W - 0.5;
@@ -241,6 +282,7 @@ changeActive(0);
 // The size of the texts decides the room of the scene: measure again when a font or the window changes it.
 const observer = new ResizeObserver(layout);
 [experience, ...chapters].forEach((el) => observer.observe(el));
+goToHash();
 requestAnimationFrame(frame);
 // The text paints first; compiling Three.js waits for it.
 requestAnimationFrame(() => setTimeout(loadScene));
