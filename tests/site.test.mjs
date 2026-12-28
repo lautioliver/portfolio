@@ -86,7 +86,11 @@ const urlOf = (file) => `${SITE}/${file.replace(/index\.html$/, "")}`;
 const attributes = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))].map((m) => attributes(m[0]));
 
-const DRAFT_TEXT = [
+// Every note of the repo is published, so the drafts are fixtures, in the build that has the others.
+const DRAFT_TEXT = ["Unfinished note", "Nota sin terminar", "unfinished words", "palabras sin terminar", "unfinished-note", "nota-sin-terminar"];
+
+// Text of the published notes: it must disappear when they become drafts.
+const NOTE_TEXT = [
   "Un test que no puede fallar no prueba nada",
   "A test that can",
   "mutation testing",
@@ -94,10 +98,6 @@ const DRAFT_TEXT = [
   "Los 209 casos",
   "un-test-que-no-puede-fallar",
   "a-test-that-cant-fail",
-];
-
-// Text of the published note: it must disappear when the note becomes a draft.
-const NOTE_TEXT = [
   "La pregunta que se perdió",
   "The question that got lost",
   "300 mil tokens",
@@ -119,6 +119,7 @@ function allNotesAsDrafts() {
 
 const fixtureNote = (title, { key = "fixture", date = "2026-01-15", body = "Fixture body." } = {}) =>
   `---\ntitle: "${title}"\nsummary: "Fixture summary."\nkey: "${key}"\ndate: ${date}\ntopic: agents\n---\n\n${body}\n`;
+const fixtureDraft = (title, body) => fixtureNote(title, { key: "fixture-draft", date: "2030-01-15", body }).replace("---\n", "---\ndraft: true\n");
 const fixtureCase = (title, body) => `---\ntitle: "${title}"\nsummary: "Fixture case summary."\nkey: "fixture-case"\n---\n\n${body}\n`;
 
 /** Enough notes to fill the section, one per day; the file names do not follow the dates. */
@@ -138,6 +139,8 @@ before(() => {
     "src/content/cases/en/fixture-case.md": fixtureCase("Fixture case", "## One\n\nText.\n\n## Two\n\nText."),
     // 393 words, 5 in the titles (the dash is not one) and 3 in the summary: 401.
     "src/content/cases/es/caso-de-prueba.md": fixtureCase("Caso de prueba", `## Qué pasó\n\n${"palabra ".repeat(393)}\n\n## Dos\n\n## Tres – 3`),
+    "src/content/notes/en/unfinished-note.md": fixtureDraft("Unfinished note", "Some unfinished words."),
+    "src/content/notes/es/nota-sin-terminar.md": fixtureDraft("Nota sin terminar", "Unas palabras sin terminar."),
     ...manyNotes,
   });
   withoutNotes = build(allNotesAsDrafts());
@@ -168,14 +171,11 @@ test("without published notes there is no Notes section", () => {
   }
 });
 
-test("a published note appears in the home, its page, the sitemap and the feed", () => {
-  const lost = {
-    en: ["notes/the-question-that-got-lost-when-we-switched-chats/", "The question that got lost when we switched chats"],
-    es: ["es/notas/la-pregunta-que-se-perdio-al-cambiar-de-chat/", "La pregunta que se perdió al cambiar de chat"],
-  };
+test("every published note appears in the home, its page, the sitemap and the feed", () => {
+  const real = (lang) => ENGINEERING[lang].notes.map(({ path, title }) => [path.slice(1), title]);
   for (const [out, home, section, feed, path, title] of [
-    [dist, "index.html", "notes", "rss.xml", ...lost.en],
-    [dist, "es/index.html", "notas", "es/rss.xml", ...lost.es],
+    ...real("en").map((note) => [dist, "index.html", "notes", "rss.xml", ...note]),
+    ...real("es").map((note) => [dist, "es/index.html", "notas", "es/rss.xml", ...note]),
     [published, "index.html", "notes", "rss.xml", "notes/fixture-note/", "Fixture note"],
     [published, "es/index.html", "notas", "es/rss.xml", "es/notas/nota-de-prueba/", "Nota de prueba"],
   ]) {
@@ -473,11 +473,11 @@ test("the anchors of the home stay, with and without notes", () => {
   }
 });
 
-test("the home names its notes as the engineering section does", () => {
+test("the home names and lists its notes as the engineering section does", () => {
   for (const [lang, t] of Object.entries(HOME)) {
     const notes = element(read(dist, t.page), "section", `id="${t.notes}"`);
     assert.equal(textOf(element(notes, "h2", "")), ENGINEERING[lang].articles[1], lang);
-    assert.equal(textOf(element(notes, "p", 'class="meta"')), ENGINEERING[lang].noteMeta, lang);
+    assert.deepEqual(listed(read(dist, t.page), t.notes).map(({ path, title, meta }) => ({ path, title, meta })), ENGINEERING[lang].notes, lang);
   }
 });
 
@@ -631,9 +631,12 @@ const ENGINEERING = {
     path: "/engineering/", title: "Engineering", all: "All articles and cases", nav: "Main",
     intro: "Here I write about what I build, what I decide and what goes wrong.",
     articles: ["articles", "Technical articles", "Technical article"], cases: ["cases", "Case studies", "Case study"],
-    note: "/notes/the-question-that-got-lost-when-we-switched-chats/", noteMeta: "December 26, 2026 · Coding agents · 2 min read",
     inShort: "In short", contents: "Contents",
     // Newest first, as the section and the home list them.
+    notes: [
+      { path: "/notes/a-test-that-cant-fail-proves-nothing/", title: "A test that can't fail proves nothing", meta: "December 28, 2026 · Coding agents · 2 min read" },
+      { path: "/notes/the-question-that-got-lost-when-we-switched-chats/", title: "The question that got lost when we switched chats", meta: "December 26, 2026 · Coding agents · 2 min read" },
+    ],
     studies: [
       {
         path: "/work/the-review-that-could-run-a-strangers-code/", title: "The review that could run a stranger's code", meta: "3 min read",
@@ -649,8 +652,11 @@ const ENGINEERING = {
     path: "/es/ingenieria/", title: "Ingeniería", all: "Todos los artículos y casos", nav: "Principal",
     intro: "Acá escribo sobre lo que construyo, lo que decido y lo que sale mal.",
     articles: ["articulos", "Artículos técnicos", "Artículo técnico"], cases: ["casos", "Casos reales", "Caso real"],
-    note: "/es/notas/la-pregunta-que-se-perdio-al-cambiar-de-chat/", noteMeta: "26 de diciembre de 2026 · Agentes de código · 2 min de lectura",
     inShort: "En breve", contents: "Contenido",
+    notes: [
+      { path: "/es/notas/un-test-que-no-puede-fallar-no-prueba-nada/", title: "Un test que no puede fallar no prueba nada", meta: "28 de diciembre de 2026 · Agentes de código · 2 min de lectura" },
+      { path: "/es/notas/la-pregunta-que-se-perdio-al-cambiar-de-chat/", title: "La pregunta que se perdió al cambiar de chat", meta: "26 de diciembre de 2026 · Agentes de código · 2 min de lectura" },
+    ],
     studies: [
       {
         path: "/es/trabajo/la-revision-que-podia-ejecutar-codigo-de-un-desconocido/", title: "La revisión que podía ejecutar código de un desconocido", meta: "2 min de lectura",
@@ -677,26 +683,28 @@ const listed = (html, id) => [...element(html, "section", `id="${id}"`).matchAll
   path: tags(item, "a")[0].href, title: textOf(element(item, "h3", "")), meta: textOf(element(item, "p", 'class="meta"')), text: textOf(item),
 }));
 
-test("the engineering section lists the article and both cases, in both languages", () => {
+test("the engineering section lists the articles and both cases, in both languages", () => {
   for (const [lang, t] of Object.entries(ENGINEERING)) {
     const html = sectionPage(dist, lang);
     assert.equal(textOf(element(html, "h1", "")), t.title);
     assert.ok(textOf(html).includes(t.intro), `${lang}: intro`);
     assert.deepEqual([...html.matchAll(/<h2\b[\s\S]*?<\/h2>/g)].map((m) => textOf(m[0])), [t.articles[1], t.cases[1]], lang);
-    const [article, ...moreArticles] = listed(html, t.articles[0]);
-    assert.deepEqual([article.path, article.meta, moreArticles.length], [t.note, t.noteMeta, 0], lang);
+    const articles = listed(html, t.articles[0]);
+    assert.deepEqual(articles.map(({ path, title, meta }) => ({ path, title, meta })), t.notes, lang);
     const cases = listed(html, t.cases[0]);
     assert.deepEqual(cases.map(({ path, title, meta }) => ({ path, title, meta })), t.studies.map(({ path, title, meta }) => ({ path, title, meta })), lang);
-    for (const item of [article, ...cases]) assert.ok(item.text.length > item.title.length + item.meta.length + 40, `${item.path}: summary`);
+    for (const item of [...articles, ...cases]) assert.ok(item.text.length > item.title.length + item.meta.length + 40, `${item.path}: summary`);
   }
 });
 
-test("the engineering section puts the newest article first when there are many", () => {
+test("the engineering section puts the newest article first when there are many, after the newer ones of the site", () => {
   for (const [lang, t] of Object.entries(ENGINEERING)) {
     const html = sectionPage(published, lang);
     const titles = listed(html, t.articles[0]).map((item) => item.title);
-    assert.equal(titles.length, 20, lang);
-    assert.deepEqual(titles.slice(2), MANY.map((note) => note.title).reverse(), lang);
+    // The notes of the repo and the fixture are newer than these.
+    const newer = t.notes.length + 1;
+    assert.equal(titles.length, newer + MANY.length, lang);
+    assert.deepEqual(titles.slice(newer), MANY.map((note) => note.title).reverse(), lang);
   }
 });
 
@@ -750,9 +758,9 @@ test("the menu has the same four links on every page, with or without notes", ()
   }
 });
 
-test("the article and every case say their kind and their data, and link back to the section", () => {
+test("every article and case say their kind and their data, and link back to the section", () => {
   for (const t of Object.values(ENGINEERING)) {
-    for (const [path, meta] of [[t.note, `${t.articles[2]} · ${t.noteMeta}`], ...t.studies.map(({ path, meta }) => [path, `${t.cases[2]} · ${meta}`])]) {
+    for (const [path, meta] of [...t.notes.map(({ path, meta }) => [path, `${t.articles[2]} · ${meta}`]), ...t.studies.map(({ path, meta }) => [path, `${t.cases[2]} · ${meta}`])]) {
       const main = element(read(dist, fileFor(path)), "main", "");
       const back = element(main, "a", 'class="back"');
       assert.ok(back, `${path}: back link`);
@@ -769,7 +777,7 @@ test("the reading time counts the words of the text, and the summary of a case",
   ]) assert.ok(textOf(element(read(published, fileFor(path)), "p", 'class="meta"')).endsWith(` ${minutes}`), path);
 });
 
-test("every case has a table of contents that follows its headings, and a page with few headings has none", () => {
+test("every case has a table of contents that follows its headings, and the articles, with few headings, have none", () => {
   for (const t of Object.values(ENGINEERING)) {
     for (const study of t.studies) {
       const main = element(read(dist, fileFor(study.path)), "main", "");
@@ -779,12 +787,12 @@ test("every case has a table of contents that follows its headings, and a page w
       assert.ok(textOf(contents).startsWith(t.contents), study.path);
       assert.deepEqual([...contents.matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], textOf(m[2])]), headings, study.path);
     }
-    assert.ok(!read(dist, fileFor(t.note)).includes('class="toc"'), t.note);
+    for (const { path } of t.notes) assert.ok(!read(dist, fileFor(path)).includes('class="toc"'), path);
   }
   assert.ok(!read(published, "work/fixture-case/index.html").includes('class="toc"'), "two headings");
 });
 
-test("the card of every case shows its summary, and the page says each sentence of it only once", () => {
+test("the card of every case shows its summary, the page says each sentence of it only once, and an article has no card", () => {
   for (const t of Object.values(ENGINEERING)) {
     for (const { path } of t.studies) {
       const html = read(dist, fileFor(path));
@@ -794,7 +802,7 @@ test("the card of every case shows its summary, and the page says each sentence 
       // Sentence by sentence: the text of the file may not repeat a part of the card either.
       for (const sentence of summary.split(/(?<=\.)\s+/u)) assert.equal(main.split(sentence).length - 1, 1, `${path}: ${sentence}`);
     }
-    assert.ok(!read(dist, fileFor(t.note)).includes('class="card"'), t.note);
+    for (const { path } of t.notes) assert.ok(!read(dist, fileFor(path)).includes('class="card"'), path);
   }
 });
 
@@ -898,9 +906,10 @@ test("an illustration for a section that its case does not have fails the build"
   assert.match(output, /No section "nowhere"/);
 });
 
-test("the two languages of each case are one piece", () => {
-  ENGINEERING.en.studies.forEach(({ path }, i) => {
-    const pair = { en: `${SITE}${path}`, es: `${SITE}${ENGINEERING.es.studies[i].path}` };
+test("the two languages of each article and case are one piece", () => {
+  const pieces = ({ notes, studies }) => [...notes, ...studies];
+  pieces(ENGINEERING.en).forEach(({ path }, i) => {
+    const pair = { en: `${SITE}${path}`, es: `${SITE}${pieces(ENGINEERING.es)[i].path}` };
     for (const url of Object.values(pair)) {
       const links = tags(read(dist, fileFor(new URL(url).pathname)), "link").filter((link) => link.hreflang);
       assert.deepEqual(Object.fromEntries(links.map((link) => [link.hreflang, link.href])), { ...pair, "x-default": pair.en }, url);
