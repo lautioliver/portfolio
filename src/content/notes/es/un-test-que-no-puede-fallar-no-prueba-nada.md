@@ -2,7 +2,9 @@
 title: "Un test que no puede fallar no prueba nada"
 summary: "Un test en verde puede decir dos cosas: que el código funciona o que el test no está mirando. Desde afuera se ven igual."
 key: "test-that-cannot-fail"
-draft: true
+draft: false
+date: 2026-12-28
+topic: agents
 ---
 
 Un test en verde puede decir dos cosas: que el código funciona o que el test no está mirando. Desde afuera se ven igual.
@@ -24,6 +26,7 @@ Sin la protección, el programa seguía el enlace y copiaba el contenido ajeno c
 ```bash
 [ -f "$copia/nota" ]      # la copia se hizo
 [ ! -e "$copia/enlace" ]
+[ ! -L "$copia/enlace" ]
 ! grep -rq "Hecho de otro proyecto" "$copia"
 ```
 
