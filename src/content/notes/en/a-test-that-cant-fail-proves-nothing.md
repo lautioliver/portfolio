@@ -2,7 +2,9 @@
 title: "A test that can't fail proves nothing"
 summary: "A passing test can mean two things: the code works, or the test isn't looking. From the outside they look the same."
 key: "test-that-cannot-fail"
-draft: true
+draft: false
+date: 2026-12-28
+topic: agents
 ---
 
 A passing test can mean two things: the code works, or the test isn't looking. From the outside they look the same.
@@ -24,6 +26,7 @@ Without the protection, the program followed the link and copied the other proje
 ```bash
 [ -f "$copy/note" ]       # the copy was made
 [ ! -e "$copy/link" ]
+[ ! -L "$copy/link" ]
 ! grep -rq "Fact from another project" "$copy"
 ```
 
